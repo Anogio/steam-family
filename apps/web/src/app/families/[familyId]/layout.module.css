@@ -1,0 +1,81 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+
+.family {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.switcher {
+  max-width: 16rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.nav a {
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav a[aria-current="page"] {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.main {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 4rem;
+}
+
+@media (max-width: 40rem) {
+  .nav {
+    order: 1;
+    width: 100%;
+  }
+
+  .nav a:first-child {
+    margin-left: -0.75rem;
+  }
+
+  .userName {
+    display: none;
+  }
+}

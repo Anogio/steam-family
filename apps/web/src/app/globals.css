@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef2ee, #14201f);
+  --surface: light-dark(#fbfdfb, #1c2b2a);
+  --sunken: light-dark(#dfe7e1, #0f1918);
+  --line: light-dark(#cbd6ce, #30423f);
+  --ink: light-dark(#17302d, #e6eee8);
+  --ink-soft: light-dark(#4c625d, #a3b6af);
+  --accent: light-dark(#0b6b57, #63d2b0);
+  --on-accent: light-dark(#ffffff, #0b211c);
+  --danger: light-dark(#a8321f, #ff9c87);
+  --radius: 10px;
+
+  /* One color per member, in joining order. They repeat after eight members. */
+  --member-0: light-dark(#0f8a6d, #45c9a2);
+  --member-1: light-dark(#d9622b, #f58a56);
+  --member-2: light-dark(#4a66c9, #8ea4ff);
+  --member-3: light-dark(#c29410, #e9c04a);
+  --member-4: light-dark(#b03a78, #ee7fb5);
+  --member-5: light-dark(#3a93b8, #6fc5e8);
+  --member-6: light-dark(#7a5230, #c79a72);
+  --member-7: light-dark(#6d7f1f, #b1c653);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    400 1rem / 1.5 var(--font-body),
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

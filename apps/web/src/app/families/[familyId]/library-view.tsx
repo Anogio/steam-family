@@ -1,0 +1,235 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { Avatar } from '@/components/avatar';
+import ui from '@/components/ui.module.css';
+import type { Game, Member, Tag } from '@/lib/api-types';
+import { callApi } from '@/lib/client-api';
+import { pluralize } from '@/lib/format';
+import {
+  describeLibrary,
+  filterGames,
+  groupByTag,
+  isOwnershipUnknown,
+  memberName,
+  type SortOrder,
+} from '@/lib/library';
+import { GameList } from './game-list';
+import styles from './library.module.css';
+import { TagDialog } from './tag-dialog';
+
+const MEMBER_COLORS = 8;
+
+interface LibraryViewProps {
+  familyId: string;
+  members: Member[];
+  initialGames: Game[];
+  initialTags: Tag[];
+}
+
+export function LibraryView({ familyId, members, initialGames, initialTags }: LibraryViewProps) {
+  const [games, setGames] = useState(initialGames);
+  const [tags, setTags] = useState(initialTags);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<SortOrder>('playtime_desc');
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [grouped, setGrouped] = useState(false);
+  const [editedAppid, setEditedAppid] = useState<number | null>(null);
+
+  const visibleGames = useMemo(
+    () => filterGames(games, { search, tagIds: selectedTagIds, sort }),
+    [games, search, selectedTagIds, sort],
+  );
+  const colors = useMemo(
+    () =>
+      new Map(
+        members.map((member, index) => [
+          member.steamAccountId,
+          `var(--member-${index % MEMBER_COLORS})`,
+        ]),
+      ),
+    [members],
+  );
+  const longestPlaytime = Math.max(1, ...games.map((game) => game.playtimeForever));
+  const unknownMembers = members.filter(isOwnershipUnknown);
+  const editedGame = games.find((game) => game.appid === editedAppid);
+
+  function toggleFilter(tagId: string) {
+    setSelectedTagIds((current) =>
+      current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
+    );
+  }
+
+  async function setAssigned(appid: number, tagId: string, assigned: boolean) {
+    await callApi(
+      assigned ? 'PUT' : 'DELETE',
+      `/families/${familyId}/tags/${tagId}/games/${appid}`,
+    );
+    setGames((current) =>
+      current.map((game) => {
+        if (game.appid !== appid) return game;
+        const others = game.tagIds.filter((id) => id !== tagId);
+        return { ...game, tagIds: assigned ? [...others, tagId] : others };
+      }),
+    );
+  }
+
+  async function createTag(appid: number, name: string) {
+    const tag = await callApi<Tag>('POST', `/families/${familyId}/tags`, { name });
+    setTags((current) => [...current, tag].toSorted((a, b) => a.name.localeCompare(b.name)));
+    await setAssigned(appid, tag.id, true);
+  }
+
+  const listProps = {
+    tags,
+    members,
+    colors,
+    longestPlaytime,
+    onEditTags: setEditedAppid,
+  };
+  const filterKey = JSON.stringify([search, sort, selectedTagIds]);
+
+  return (
+    <div className={styles.library}>
+      <h1 className={ui.visuallyHidden}>Library</h1>
+      <ul className={styles.members} aria-label="Members">
+        {members.map((member) => (
+          <li
+            key={member.steamAccountId}
+            className={styles.member}
+            style={{ '--member': colors.get(member.steamAccountId) } as React.CSSProperties}
+          >
+            <Avatar url={member.avatarUrl} name={memberName(member)} size={36} />
+            <span className={styles.memberText}>
+              <span className={styles.memberName}>{memberName(member)}</span>
+              <span className={ui.hint}>{describeLibrary(member)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {unknownMembers.length > 0 && games.length > 0 && (
+        <p className={styles.notice}>
+          Games owned only by {listNames(unknownMembers)} are missing here, because we could not
+          read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
+          <Link href={`/families/${familyId}/members`}>See members</Link>
+        </p>
+      )}
+
+      {games.length === 0 ? (
+        <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
+      ) : (
+        <>
+          <div className={styles.controls}>
+            <input
+              type="search"
+              className={`${ui.input} ${styles.search}`}
+              placeholder="Find a game"
+              aria-label="Find a game"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <select
+              className={ui.input}
+              aria-label="Sort by"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortOrder)}
+            >
+              <option value="playtime_desc">Most played</option>
+              <option value="playtime_asc">Least played</option>
+              <option value="name_asc">Name</option>
+            </select>
+            {tags.length > 0 && (
+              <label className={styles.toggle}>
+                <input
+                  type="checkbox"
+                  checked={grouped}
+                  onChange={(event) => setGrouped(event.target.checked)}
+                />
+                Group by tag
+              </label>
+            )}
+          </div>
+
+          {tags.length > 0 && (
+            <fieldset className={styles.filters}>
+              <legend className={ui.hint}>Show games with all of these tags</legend>
+              {tags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  className={styles.filter}
+                  aria-pressed={selectedTagIds.includes(tag.id)}
+                  onClick={() => toggleFilter(tag.id)}
+                >
+                  {tag.name}
+                </button>
+              ))}
+              {selectedTagIds.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.editTags}
+                  onClick={() => setSelectedTagIds([])}
+                >
+                  Clear
+                </button>
+              )}
+            </fieldset>
+          )}
+
+          <p className={ui.hint} aria-live="polite">
+            {visibleGames.length === games.length
+              ? pluralize(games.length, 'game')
+              : `${visibleGames.length} of ${pluralize(games.length, 'game')}`}
+          </p>
+
+          {grouped ? (
+            groupByTag(visibleGames, tags).map((group) => (
+              <section key={`${group.key}${filterKey}`} className={styles.group}>
+                <h2 className={styles.groupTitle}>
+                  {group.title}
+                  <span className={styles.count}>{pluralize(group.games.length, 'game')}</span>
+                </h2>
+                <GameList games={group.games} {...listProps} />
+              </section>
+            ))
+          ) : (
+            <GameList key={filterKey} games={visibleGames} {...listProps} />
+          )}
+          {visibleGames.length === 0 && <p>No games match. Try another name or fewer tags.</p>}
+        </>
+      )}
+
+      {editedGame && (
+        <TagDialog
+          game={editedGame}
+          tags={tags}
+          onToggle={(tagId, assigned) => setAssigned(editedGame.appid, tagId, assigned)}
+          onCreate={(name) => createTag(editedGame.appid, name)}
+          onClose={() => setEditedAppid(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function EmptyLibrary(props: { familyId: string; hasUnknownMembers: boolean }) {
+  return (
+    <div className={styles.empty}>
+      <h2>No games to show yet</h2>
+      <p>
+        {props.hasUnknownMembers
+          ? 'We could not read every library. Members can make their game details public in Steam’s privacy settings, then collect again from the members page.'
+          : 'None of the members own a game. Add another Steam account to fill the library.'}
+      </p>
+      <Link href={`/families/${props.familyId}/members`} className={`${ui.button} ${ui.primary}`}>
+        Go to members
+      </Link>
+    </div>
+  );
+}
+
+function listNames(members: Member[]): string {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(members.map(memberName));
+}

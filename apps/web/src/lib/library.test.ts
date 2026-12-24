@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'vitest';
+import type { Game, Member } from './api-types';
+import { formatPlaytime } from './format';
+import { describeLibrary, filterGames, groupByTag } from './library';
+
+function game(appid: number, name: string, playtimeForever: number, tagIds: string[] = []): Game {
+  return { appid, name, playtimeForever, tagIds, iconUrl: null, playtime2weeks: null, owners: [] };
+}
+
+const games = [
+  game(1, 'Portal 2', 100, ['coop', 'puzzle']),
+  game(2, 'Among Us', 100, ['coop']),
+  game(3, 'Zelda-like', 5),
+];
+const names = (list: Game[]) => list.map((item) => item.name);
+
+describe('filterGames', () => {
+  const all = { search: '', tagIds: [], sort: 'playtime_desc' } as const;
+  test('sorts by playtime, then by name', () => {
+    expect(names(filterGames(games, { ...all, tagIds: [] }))).toEqual([
+      'Among Us',
+      'Portal 2',
+      'Zelda-like',
+    ]);
+  });
+  test('requires every selected tag', () => {
+    expect(names(filterGames(games, { ...all, tagIds: ['coop', 'puzzle'] }))).toEqual(['Portal 2']);
+  });
+  test('searches names without regard to case', () => {
+    expect(names(filterGames(games, { ...all, tagIds: [], search: ' PORTAL ' }))).toEqual([
+      'Portal 2',
+    ]);
+  });
+});
+
+test('groupByTag repeats games with several tags and leaves out empty groups', () => {
+  const tags = ['coop', 'puzzle', 'unused'].map((id) => ({ id, name: id, gameCount: 0 }));
+  const groups = groupByTag(games, tags).map((group) => [group.title, names(group.games)]);
+  expect(groups).toEqual([
+    ['coop', ['Portal 2', 'Among Us']],
+    ['puzzle', ['Portal 2']],
+    ['Untagged', ['Zelda-like']],
+  ]);
+});
+
+describe('describeLibrary', () => {
+  const member = (overrides: Partial<Member>): Member => ({
+    steamAccountId: 'a',
+    steamId64: '76561197960265801',
+    displayName: 'Alice',
+    avatarUrl: null,
+    profileUrl: null,
+    lastSyncStatus: 'success',
+    libraryState: 'collected',
+    snapshot: { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2, reportsPlaytime: true },
+    ...overrides,
+  });
+  const snapshot = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
+
+  test.each<[string, Partial<Member>]>([
+    ['2 games', {}],
+    ['2 games, playtime not shared', { snapshot: { ...snapshot, reportsPlaytime: false } }],
+    ['2 games, as of Mar 1, 2026', { libraryState: 'stale' }],
+    [
+      'Owns no games',
+      { libraryState: 'empty', snapshot: { ...snapshot, gameCount: 0, reportsPlaytime: false } },
+    ],
+    ['Library is private', { libraryState: 'unavailable', snapshot: null }],
+    [
+      'Collection failed',
+      { libraryState: 'never_collected', lastSyncStatus: 'error', snapshot: null },
+    ],
+    [
+      'Not collected yet',
+      { libraryState: 'never_collected', lastSyncStatus: null, snapshot: null },
+    ],
+  ])('%s', (expected, overrides) => {
+    expect(describeLibrary(member(overrides))).toBe(expected);
+  });
+});
+
+test.each([
+  [0, '0 min'],
+  [59, '59 min'],
+  [90, '1.5 h'],
+  [93_922, '1,565 h'],
+])('formatPlaytime(%i) is %s', (minutes, expected) => {
+  expect(formatPlaytime(minutes)).toBe(expected);
+});
