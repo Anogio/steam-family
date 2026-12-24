@@ -66,4 +66,4 @@ Integration tests create their own databases and never touch your development da
 
 ## Deployment
 
-See [docs/deployment.md](docs/deployment.md).
+See [docs/deployment.md](docs/deployment.md). Open points are in [docs/handover.md](docs/handover.md).
