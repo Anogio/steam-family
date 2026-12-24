@@ -6,11 +6,11 @@ Steam Families feature.
 
 ## Structure
 
-| Path | Content |
-|---|---|
-| `apps/web` | Next.js frontend. It renders pages and forwards `/api/*` to the backend. |
-| `apps/backend` | NestJS API, the daily collection worker and the database migrations. |
-| `.railway/railway.ts` | The Railway project: services, variables, cron schedule. |
+| Path                  | Content                                                                  |
+| --------------------- | ------------------------------------------------------------------------ |
+| `apps/web`            | Next.js frontend. It renders pages and forwards `/api/*` to the backend. |
+| `apps/backend`        | NestJS API, the daily collection worker and the database migrations.     |
+| `.railway/railway.ts` | The Railway project: services, variables, cron schedule.                 |
 
 The browser only talks to the frontend's origin. The backend has no public address, so the session
 cookie is first-party and CORS stays disabled.
@@ -34,12 +34,12 @@ pnpm db:migrate
 pnpm dev                           # web on :3000, API on :3001
 ```
 
-| Command | Purpose |
-|---|---|
-| `pnpm test` | Unit and integration tests. Integration tests need `pnpm db:up`. |
-| `pnpm lint`, `pnpm format`, `pnpm typecheck` | Static checks |
-| `pnpm db:generate --name <change>` | Create a migration after changing `src/database/schema` |
-| `pnpm --filter @steam-family/backend worker` | Run the daily collection once (after a build) |
+| Command                                      | Purpose                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm test`                                  | Unit and integration tests. Integration tests need `pnpm db:up`. |
+| `pnpm lint`, `pnpm format`, `pnpm typecheck` | Static checks                                                    |
+| `pnpm db:generate --name <change>`           | Create a migration after changing `src/database/schema`          |
+| `pnpm --filter @steam-family/backend worker` | Run the daily collection once (after a build)                    |
 
 Integration tests create their own databases and never touch your development data.
 
