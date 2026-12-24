@@ -1,0 +1,20 @@
+# Local development database. Integration tests create their own databases on the same server.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: steam_family
+      POSTGRES_PASSWORD: steam_family
+      POSTGRES_DB: steam_family
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U steam_family -d steam_family"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

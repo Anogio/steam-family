@@ -1,0 +1,25 @@
+{
+  "name": "steam-family",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --recursive run dev",
+    "build": "pnpm --recursive run build",
+    "typecheck": "pnpm --parallel --recursive run typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "pnpm --recursive run test",
+    "db:up": "docker compose up --detach --wait",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @steam-family/backend run db:generate",
+    "db:migrate": "pnpm --filter @steam-family/backend run db:migrate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "typescript": "catalog:"
+  }
+}
