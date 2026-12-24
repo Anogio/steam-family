@@ -1,0 +1,30 @@
+export interface SteamProfile {
+  steamId64: string;
+  displayName: string;
+  avatarUrl: string | null;
+  profileUrl: string | null;
+}
+
+export interface OwnedGame {
+  appid: number;
+  name: string | null;
+  iconUrl: string | null;
+  /** Minutes. */
+  playtimeForever: number;
+  /** Minutes, or `null` when Steam does not report it. */
+  playtime2weeks: number | null;
+}
+
+/** `unavailable` means Steam answered but withheld the library, which is never an empty library. */
+export type OwnedGamesResult = { kind: 'available'; games: OwnedGame[] } | { kind: 'unavailable' };
+
+/** Steam could not be reached, or its answer could not be trusted. */
+export class SteamApiError extends Error {
+  override readonly name = 'SteamApiError';
+}
+
+export abstract class SteamGateway {
+  /** Profiles that do not exist are absent from the result. */
+  abstract getProfiles(steamId64s: string[]): Promise<SteamProfile[]>;
+  abstract getOwnedGames(steamId64: string): Promise<OwnedGamesResult>;
+}

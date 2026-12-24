@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.ts';
+import { DatabaseModule } from './database/database.module.ts';
+import { FamiliesModule } from './families/families.module.ts';
+import { LibraryModule } from './library/library.module.ts';
+import { ErrorFilter } from './shared/error.filter.ts';
+import { HealthController } from './shared/health.controller.ts';
+import { TagsModule } from './tags/tags.module.ts';
+
+@Module({
+  imports: [DatabaseModule, AuthModule, FamiliesModule, LibraryModule, TagsModule],
+  controllers: [HealthController],
+  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
+})
+export class AppModule {}

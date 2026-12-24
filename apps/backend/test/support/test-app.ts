@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import type pg from 'pg';
+import { inject } from 'vitest';
+import { AppModule } from '../../src/app.module.ts';
+import { AuthService } from '../../src/auth/auth.service.ts';
+import { configureApp } from '../../src/configure-app.ts';
+import { DATABASE_POOL } from '../../src/database/database.provider.ts';
+import { RunDailyCollection } from '../../src/library/application/run-daily-collection.ts';
+import { CollectionModule } from '../../src/library/collection.module.ts';
+import { SteamGateway } from '../../src/steam/application/steam-gateway.ts';
+import { asAdmin, databaseUrl } from './databases.ts';
+import { FakeSteam } from './fake-steam.ts';
+
+export const ORIGIN = 'http://localhost:3000';
+
+export const ALICE = '76561197960265801';
+export const BOB = '76561197960265802';
+export const CAROL = '76561197960265803';
+
+export interface ApiResponse {
+  status: number;
+  // Test assertions read arbitrary JSON.
+  // biome-ignore lint/suspicious/noExplicitAny: see above
+  body: any;
+}
+
+export class ApiClient {
+  constructor(
+    private readonly baseUrl: string,
+    private readonly cookie: string | null,
+  ) {}
+
+  get = (path: string) => this.send('GET', path);
+  post = (path: string, body?: unknown) => this.send('POST', path, body);
+  put = (path: string) => this.send('PUT', path);
+  patch = (path: string, body: unknown) => this.send('PATCH', path, body);
+  delete = (path: string) => this.send('DELETE', path);
+
+  async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = { origin: ORIGIN },
+  ): Promise<ApiResponse> {
+    const response = await fetch(this.baseUrl + path, {
+      method,
+      redirect: 'manual',
+      headers: {
+        ...headers,
+        ...(this.cookie ? { cookie: this.cookie } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  }
+}
+
+export class TestApp {
+  private constructor(
+    readonly nest: NestExpressApplication,
+    readonly steam: FakeSteam,
+    readonly url: string,
+    readonly pool: pg.Pool,
+    private readonly databaseName: string,
+  ) {}
+
+  static async start(): Promise<TestApp> {
+    const databaseName = `test_${randomUUID().replaceAll('-', '')}`;
+    await asAdmin(`CREATE DATABASE ${databaseName} TEMPLATE ${inject('templateDatabase')}`);
+    Object.assign(process.env, {
+      NODE_ENV: 'test',
+      DATABASE_URL: databaseUrl(databaseName),
+      STEAM_API_KEY: 'unused-in-tests',
+      SESSION_SECRET: 'test-session-secret-of-at-least-32-characters',
+      FRONTEND_URL: ORIGIN,
+      STEAM_OPENID_REALM: ORIGIN,
+      STEAM_OPENID_RETURN_URL: `${ORIGIN}/api/auth/steam/callback`,
+    });
+    const steam = new FakeSteam();
+    const module = await Test.createTestingModule({ imports: [AppModule, CollectionModule] })
+      .overrideProvider(SteamGateway)
+      .useValue(steam)
+      .compile();
+    const nest = module.createNestApplication<NestExpressApplication>({ logger: false });
+    configureApp(nest);
+    await nest.listen(0, '127.0.0.1');
+    const { port } = nest.getHttpServer().address() as AddressInfo;
+    const pool = nest.get<pg.Pool>(DATABASE_POOL);
+    return new TestApp(nest, steam, `http://127.0.0.1:${port}`, pool, databaseName);
+  }
+
+  async stop(): Promise<void> {
+    await this.nest.close();
+    await asAdmin(`DROP DATABASE IF EXISTS ${this.databaseName} WITH (FORCE)`);
+  }
+
+  anonymous(): ApiClient {
+    return new ApiClient(this.url, null);
+  }
+
+  /** Signs in as if Steam had just confirmed this identity. */
+  async signIn(steamId64: string): Promise<ApiClient> {
+    const { token } = await this.nest.get(AuthService).logIn(steamId64);
+    return new ApiClient(this.url, `steam_family_session=${token}`);
+  }
+
+  runDailyCollection() {
+    return this.nest.get(RunDailyCollection).execute();
+  }
+
+  // biome-ignore lint/suspicious/noExplicitAny: test assertions read arbitrary columns
+  async query(sql: string, params: unknown[] = []): Promise<any[]> {
+    return (await this.pool.query(sql, params)).rows;
+  }
+
+  async reset(): Promise<void> {
+    this.steam.reset();
+    await this.query(
+      'TRUNCATE steam_accounts, games, families, family_tags, users, sessions CASCADE',
+    );
+  }
+}

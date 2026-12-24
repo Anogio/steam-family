@@ -1,0 +1,121 @@
+import { describe, expect, test, vi } from 'vitest';
+import { SteamApiError } from '../application/steam-gateway.ts';
+import { SteamWebApiGateway } from './steam-web-api.gateway.ts';
+
+const ID = '76561197960435530';
+
+function gatewayAnswering(...answers: (Response | Error)[]) {
+  const fetchFn = vi.fn<typeof fetch>(async () => {
+    const answer = answers.length > 1 ? answers.shift() : answers[0];
+    if (answer instanceof Error) throw answer;
+    if (!answer) throw new Error('No answer left');
+    return answer.clone();
+  });
+  return { fetchFn, gateway: new SteamWebApiGateway('secret-key', fetchFn, async () => {}) };
+}
+
+const json = (body: unknown) => Response.json(body);
+
+describe('getOwnedGames', () => {
+  test('maps games and keeps missing values unknown', async () => {
+    const { gateway } = gatewayAnswering(
+      json({
+        response: {
+          game_count: 2,
+          games: [
+            { appid: 10, name: 'A', img_icon_url: 'abc', playtime_forever: 5, playtime_2weeks: 2 },
+            { appid: 20, playtime_forever: 0 },
+          ],
+        },
+      }),
+    );
+    expect(await gateway.getOwnedGames(ID)).toEqual({
+      kind: 'available',
+      games: [
+        {
+          appid: 10,
+          name: 'A',
+          iconUrl: 'https://media.steampowered.com/steamcommunity/public/images/apps/10/abc.jpg',
+          playtimeForever: 5,
+          playtime2weeks: 2,
+        },
+        { appid: 20, name: null, iconUrl: null, playtimeForever: 0, playtime2weeks: null },
+      ],
+    });
+  });
+
+  test('tells an empty library from a private one', async () => {
+    const empty = gatewayAnswering(json({ response: { game_count: 0 } }));
+    expect(await empty.gateway.getOwnedGames(ID)).toEqual({ kind: 'available', games: [] });
+
+    const hidden = gatewayAnswering(json({ response: {} }));
+    expect(await hidden.gateway.getOwnedGames(ID)).toEqual({ kind: 'unavailable' });
+    expect(hidden.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['an empty object', {}],
+    [
+      'fewer games than announced',
+      { response: { game_count: 2, games: [{ appid: 1, playtime_forever: 0 }] } },
+    ],
+    ['a count without games', { response: { game_count: 3 } }],
+    ['games without a count', { response: { games: [] } }],
+    ['a game without playtime', { response: { game_count: 1, games: [{ appid: 1 }] } }],
+    [
+      'duplicate games',
+      {
+        response: {
+          game_count: 2,
+          games: [
+            { appid: 1, playtime_forever: 0 },
+            { appid: 1, playtime_forever: 0 },
+          ],
+        },
+      },
+    ],
+  ])('rejects %s', async (_label, body) => {
+    const { gateway, fetchFn } = gatewayAnswering(json(body));
+    await expect(gateway.getOwnedGames(ID)).rejects.toBeInstanceOf(SteamApiError);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('rejects a successful response that is not JSON', async () => {
+    const { gateway } = gatewayAnswering(new Response('<html>'));
+    await expect(gateway.getOwnedGames(ID)).rejects.toBeInstanceOf(SteamApiError);
+  });
+
+  test('retries transient failures', async () => {
+    const { gateway, fetchFn } = gatewayAnswering(
+      new Response('', { status: 503 }),
+      new TypeError('fetch failed'),
+      json({ response: { game_count: 0 } }),
+    );
+    expect(await gateway.getOwnedGames(ID)).toEqual({ kind: 'available', games: [] });
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
+  test('gives up after three attempts', async () => {
+    const { gateway, fetchFn } = gatewayAnswering(new Response('', { status: 429 }));
+    await expect(gateway.getOwnedGames(ID)).rejects.toThrow('HTTP 429');
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
+  test('treats a rejected API key as an error, not as a private library', async () => {
+    const { gateway, fetchFn } = gatewayAnswering(new Response('', { status: 401 }));
+    await expect(gateway.getOwnedGames(ID)).rejects.toThrow('HTTP 401');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('never puts the API key in the URL', async () => {
+    const { gateway, fetchFn } = gatewayAnswering(json({ response: {} }));
+    await gateway.getOwnedGames(ID);
+    expect(String(fetchFn.mock.calls[0]?.[0])).not.toContain('secret-key');
+  });
+});
+
+test('getProfiles requests at most 100 accounts at a time', async () => {
+  const { gateway, fetchFn } = gatewayAnswering(json({ response: { players: [] } }));
+  await gateway.getProfiles(Array.from({ length: 150 }, () => ID));
+  expect(fetchFn).toHaveBeenCalledTimes(2);
+});
