@@ -1,0 +1,18 @@
+# One image serves the API, the worker and the migrations. Only the start command differs.
+# Build from the repository root: docker build -f apps/backend/Dockerfile .
+FROM node:26-slim AS build
+RUN npm install --global pnpm@12.3.4
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/backend/package.json apps/backend/
+RUN pnpm install --frozen-lockfile --filter @steam-family/backend
+COPY apps/backend apps/backend
+RUN pnpm --filter @steam-family/backend run build
+RUN pnpm --filter @steam-family/backend deploy --prod --legacy /app
+
+FROM node:26-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app ./
+USER node
+CMD ["node", "dist/main.js"]
