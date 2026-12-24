@@ -1,7 +1,7 @@
 # One image serves the API, the worker and the migrations. Only the start command differs.
 # Build from the repository root: docker build -f apps/backend/Dockerfile .
 FROM node:26-slim AS build
-RUN npm install --global pnpm@12.3.4
+RUN npm install --global pnpm@12.30.1
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/backend/package.json apps/backend/
