@@ -23,7 +23,7 @@ const gameQuerySchema = z.object({
     .pipe(z.string().trim().max(200, 'Search for 200 characters or fewer'))
     .default(''),
   sort: z
-    .enum(['playtime_desc', 'recent_playtime_desc', 'playtime_asc', 'name_asc'], {
+    .enum(['playtime_desc', 'recent_playtime_desc', 'playtime_asc', 'name_asc', 'added_desc'], {
       error: 'Unknown sort order',
     })
     .default('playtime_desc'),

@@ -29,6 +29,20 @@
       "when": 1798211712980,
       "tag": "0003_game_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798225418231,
+      "tag": "0004_drop_library_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798225418560,
+      "tag": "0005_account_games",
+      "breakpoints": true
     }
   ]
 }

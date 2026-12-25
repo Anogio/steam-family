@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { NoteCard } from '@/components/note-card';
 import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
-import { formatPlaytime, pluralize } from '@/lib/format';
+import { formatDate, formatPlaytime, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
 import { useGameReviews } from '@/lib/use-game-reviews';
 import styles from './library.module.css';
@@ -78,6 +78,7 @@ function GameRow({
             {reviews.label} · {reviews.percentPositive}%
           </p>
         )}
+        {game.addedAt && <p className={ui.hint}>Added {formatDate(game.addedAt)}</p>}
         <div className={styles.tags}>
           {gameTags.map((tag) => (
             <span key={tag.id} className={styles.tag}>

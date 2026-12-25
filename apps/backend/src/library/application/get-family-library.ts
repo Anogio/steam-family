@@ -12,7 +12,7 @@ export class GetFamilyLibrary {
     const members = await this.library.listMembers(familyId);
     return members.map((member) => ({
       ...member,
-      libraryState: deriveLibraryState(member.lastSyncStatus, member.snapshot),
+      libraryState: deriveLibraryState(member.lastSyncStatus, member.library),
     }));
   }
 

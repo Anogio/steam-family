@@ -1,0 +1,50 @@
+.feed {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.item {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.title {
+  font-size: 1.05rem;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.game {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.game img {
+  flex: none;
+  border-radius: 4px;
+  background: var(--sunken);
+}
+
+.addedGames {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.expand {
+  justify-self: start;
+}
+
+.more {
+  justify-self: center;
+}

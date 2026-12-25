@@ -19,19 +19,101 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const snapshotRows = (accountId: string) =>
+const historyRows = (accountId: string) =>
   app.query(
-    `SELECT s.snapshot_date::text AS date, sg.appid, sg.playtime_forever AS minutes
-     FROM library_snapshots s LEFT JOIN library_snapshot_games sg ON sg.snapshot_id = s.id
-     WHERE s.steam_account_id = $1 ORDER BY 1, 2`,
+    `SELECT date::text, appid, playtime_forever AS minutes
+     FROM playtime_history WHERE steam_account_id = $1 ORDER BY 1, 2`,
     [accountId],
   );
 
+/** Each game as [AppID, status, minutes, whether it has a date]. */
+const gameRows = async (accountId: string) =>
+  (
+    await app.query(
+      `SELECT appid, status, playtime_forever, added_at IS NOT NULL AS dated
+       FROM account_games WHERE steam_account_id = $1 ORDER BY appid`,
+      [accountId],
+    )
+  ).map((row) => [row.appid, row.status, row.playtime_forever, row.dated]);
+
 const setDate = (iso: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(iso) });
 
-describe('snapshots', () => {
-  test('a same-day collection replaces the snapshot, and earlier days stay untouched', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
+describe('saving a library', () => {
+  let id: string;
+  beforeEach(async () => {
+    ({ id } = await accounts.findOrCreate(ALICE));
+  });
+
+  test('dates new games, but not those of the first collection', async () => {
+    app.steam.owns(ALICE, game(10, 1), game(20, 2));
+    await collect.collectOne(id);
+    app.steam.owns(ALICE, game(10, 5), game(20, 2), game(30, 0));
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([
+      [10, 'owned', 5, false],
+      [20, 'owned', 2, false],
+      [30, 'owned', 0, true],
+    ]);
+  });
+
+  test('dates the first game of a library that was empty', async () => {
+    app.steam.owns(ALICE);
+    expect(await collect.collectOne(id)).toEqual({ kind: 'success', gameCount: 0 });
+    app.steam.owns(ALICE, game(10, 0));
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([[10, 'owned', 0, true]]);
+  });
+
+  test.each(['fails', 'isPrivate'] as const)(
+    'a first attempt that %s does not count',
+    async (outcome) => {
+      app.steam[outcome](ALICE);
+      await collect.collectOne(id);
+      expect(await gameRows(id)).toEqual([]);
+      app.steam.owns(ALICE, game(10, 1));
+      await collect.collectOne(id);
+      expect(await gameRows(id)).toEqual([[10, 'owned', 1, false]]);
+    },
+  );
+
+  test('a game that comes back keeps its first date', async () => {
+    app.steam.owns(ALICE, game(10, 1));
+    await collect.collectOne(id);
+    app.steam.owns(ALICE, game(10, 1), game(20, 3));
+    await collect.collectOne(id);
+    await app.query(`UPDATE account_games SET added_at = '2026-01-01' WHERE appid = 20`);
+    app.steam.owns(ALICE);
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([
+      [10, 'removed', 1, false],
+      [20, 'removed', 3, true],
+    ]);
+    app.steam.owns(ALICE, game(10, 1), game(20, 4));
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([
+      [10, 'owned', 1, false],
+      [20, 'owned', 4, true],
+    ]);
+    expect(
+      await app.query(`SELECT 1 FROM account_games WHERE added_at = '2026-01-01'`),
+    ).toHaveLength(1);
+  });
+
+  test('borrowed games get a date when they are bought, and leave no trace otherwise', async () => {
+    app.steam.owns(ALICE);
+    app.steam.borrows(ALICE, game(10, 1), game(20, 2));
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([
+      [10, 'borrowed', 1, false],
+      [20, 'borrowed', 2, false],
+    ]);
+    app.steam.borrows(ALICE);
+    app.steam.owns(ALICE, game(10, 1));
+    await collect.collectOne(id);
+    expect(await gameRows(id)).toEqual([[10, 'owned', 1, true]]);
+  });
+
+  test('keeps one record of playtime per day, from the last collection', async () => {
     setDate('2026-03-01T23:59:00Z');
     app.steam.owns(ALICE, game(10, 1), game(20, 2));
     await collect.collectOne(id);
@@ -39,70 +121,48 @@ describe('snapshots', () => {
     app.steam.owns(ALICE, game(10, 5), game(20, 2));
     await collect.collectOne(id);
     app.steam.owns(ALICE, game(10, 7), game(30, 0));
+    app.steam.borrows(ALICE, game(40, 9));
     await collect.collectOne(id);
-
-    expect(await snapshotRows(id)).toEqual([
+    expect(await historyRows(id)).toEqual([
       { date: '2026-03-01', appid: 10, minutes: 1 },
       { date: '2026-03-01', appid: 20, minutes: 2 },
       { date: '2026-03-02', appid: 10, minutes: 7 },
-      { date: '2026-03-02', appid: 30, minutes: 0 },
+      { date: '2026-03-02', appid: 40, minutes: 9 },
     ]);
   });
 
-  test('a valid empty library replaces the same-day snapshot with no games', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
-    setDate('2026-03-01T12:00:00Z');
+  test.each(['fails', 'isPrivate'] as const)('%s changes nothing', async (outcome) => {
     app.steam.owns(ALICE, game(10, 1));
     await collect.collectOne(id);
-    app.steam.owns(ALICE);
-    expect(await collect.collectOne(id)).toEqual({ kind: 'success', gameCount: 0 });
-    expect(await snapshotRows(id)).toEqual([{ date: '2026-03-01', appid: null, minutes: null }]);
-  });
-
-  test.each(['fails', 'isPrivate'] as const)('%s preserves the last snapshot', async (outcome) => {
-    const { id } = await accounts.findOrCreate(ALICE);
-    app.steam.owns(ALICE, game(10, 1));
-    await collect.collectOne(id);
-    const before = await snapshotRows(id);
+    const before = [await gameRows(id), await historyRows(id)];
     app.steam[outcome](ALICE);
     await collect.collectOne(id);
-    expect(await snapshotRows(id)).toEqual(before);
+    expect([await gameRows(id), await historyRows(id)]).toEqual(before);
     expect((await accounts.findById(id))?.lastSyncStatus).toBe(
       outcome === 'fails' ? 'error' : 'unavailable',
     );
   });
 
-  test('a private library never produces an empty snapshot', async () => {
-    const { id } = await accounts.findOrCreate(BOB);
-    app.steam.isPrivate(BOB);
-    expect(await collect.collectOne(id)).toEqual({ kind: 'unavailable' });
-    expect(await snapshotRows(id)).toEqual([]);
-  });
-
-  test('a failure halfway through saving rolls everything back', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
-    app.steam.owns(ALICE, game(10, 1));
-    await collect.collectOne(id);
-    const before = await snapshotRows(id);
-    // The database rejects negative playtime after the previous rows were already deleted.
+  test('a failure while saving rolls everything back', async () => {
+    // The database rejects negative playtime.
     app.steam.owns(ALICE, game(20, 2), game(30, -1));
-
     expect(await collect.collectOne(id)).toEqual({ kind: 'error' });
-
-    expect(await snapshotRows(id)).toEqual(before);
-    expect(await app.query('SELECT appid FROM games')).toEqual([{ appid: 10 }]);
-    expect((await accounts.findById(id))?.lastSyncStatus).toBe('error');
+    expect(await gameRows(id)).toEqual([]);
+    expect(await app.query('SELECT appid FROM games')).toEqual([]);
+    expect(await accounts.findById(id)).toMatchObject({
+      lastSyncStatus: 'error',
+      libraryCollectedAt: null,
+    });
   });
 
   test('stores libraries larger than one insert batch', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
     app.steam.owns(ALICE, ...Array.from({ length: 2_500 }, (_, index) => game(index + 1, index)));
     expect(await collect.collectOne(id)).toEqual({ kind: 'success', gameCount: 2_500 });
-    expect(await snapshotRows(id)).toHaveLength(2_500);
+    expect(await gameRows(id)).toHaveLength(2_500);
+    expect(await historyRows(id)).toHaveLength(2_499);
   });
 
   test('keeps a known game name when Steam stops sending it', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
     app.steam.owns(ALICE, game(10, 1));
     await collect.collectOne(id);
     app.steam.owns(ALICE, { ...game(10, 1), name: null });
@@ -112,12 +172,15 @@ describe('snapshots', () => {
 });
 
 describe('concurrent collections', () => {
-  test('of the same account leave one complete snapshot', async () => {
+  test('of the same account count as one first collection', async () => {
     const { id } = await accounts.findOrCreate(ALICE);
     app.steam.owns(ALICE, game(10, 1), game(20, 2));
     const outcomes = await Promise.all(Array.from({ length: 5 }, () => collect.collectOne(id)));
     expect(outcomes).toEqual(Array(5).fill({ kind: 'success', gameCount: 2 }));
-    expect(await snapshotRows(id)).toMatchObject([{ appid: 10 }, { appid: 20 }]);
+    expect(await gameRows(id)).toEqual([
+      [10, 'owned', 1, false],
+      [20, 'owned', 2, false],
+    ]);
   });
 
   test('of accounts that share games do not block each other', async () => {

@@ -22,10 +22,10 @@ beforeEach(async () => {
 
 const write = (client: ApiClient, appid: number, text: string, thumbsUp = true) =>
   client.put(`${path}/games/${appid}/note`, { text, thumbsUp });
-const listed = async (query = '') => (await alice.get(`${path}/notes${query}`)).body;
+const news = async (familyPath = path) => (await alice.get(`${familyPath}/news`)).body;
 const gameNotes = async (appid: number) => (await alice.get(`${path}/library/${appid}`)).body.notes;
 
-test('a note shows its author, on the game and in the list of new notes', async () => {
+test('a note shows its author, on the game and in the news', async () => {
   expect((await write(bob, 10, '  Great co-op\nwith friends ')).status).toBe(204);
   const note = {
     id: expect.any(String),
@@ -35,9 +35,9 @@ test('a note shows its author, on the game and in the list of new notes', async 
     createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
   };
   expect(await gameNotes(10)).toMatchObject([note]);
-  expect(await listed()).toMatchObject({
-    notes: [{ ...note, game: { appid: 10, name: 'Game 10', iconUrl: null } }],
-    noteCount: 1,
+  expect(await news()).toMatchObject({
+    items: [{ kind: 'note', note, game: { appid: 10, name: 'Game 10', iconUrl: null } }],
+    itemCount: 1,
   });
 });
 
@@ -57,22 +57,6 @@ test('each member has one note per game, which only they can change', async () =
   expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
   expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
   expect(await texts()).toEqual([['Second', false]]);
-});
-
-test('lists the newest notes first, 20 at a time', async () => {
-  const appids = Array.from({ length: 25 }, (_, index) => 100 + index);
-  app.steam.owns(ALICE, ...appids.map((appid) => game(appid, 1)));
-  await app.runDailyCollection();
-  for (const appid of appids) await write(alice, appid, `Note ${appid}`);
-  await write(alice, 100, 'Edited notes keep their place');
-
-  const first = await listed();
-  const second = await listed('?offset=20');
-  expect([first.notes.length, second.notes.length]).toEqual([20, 5]);
-  expect([first.noteCount, second.noteCount]).toEqual([25, 25]);
-  expect(
-    [...first.notes, ...second.notes].map((note: { game: { appid: number } }) => note.game.appid),
-  ).toEqual(appids.toReversed());
 });
 
 test('the library can show only games with notes', async () => {
@@ -95,17 +79,16 @@ test('rejects incomplete notes and unknown games', async () => {
     expect((await alice.put(url, body)).status).toBe(400);
   }
   expect((await write(alice, 424242, 'Hi')).status).toBe(404);
-  expect(await listed()).toEqual({ notes: [], noteCount: 0 });
+  expect(await news()).toEqual({ items: [], itemCount: 0 });
 });
 
 test('stays in the family it was written for, even after its author leaves', async () => {
   await write(bob, 10, 'Family secret');
   const carol = await app.signIn(CAROL);
-  expect((await carol.get(`${path}/notes`)).status).toBe(404);
   expect((await write(carol, 10, 'Intruder')).status).toBe(404);
 
   const other = `/families/${(await alice.post('/families', { name: 'Other' })).body.id}`;
-  expect((await alice.get(`${other}/notes`)).body.notes).toEqual([]);
+  expect((await news(other)).items).toEqual([]);
   expect((await alice.get(`${other}/library/10`)).body.notes).toEqual([]);
 
   const { body: members } = await alice.get(`${path}/members`);

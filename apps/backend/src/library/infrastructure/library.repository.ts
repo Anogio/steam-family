@@ -4,6 +4,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
 import { isoTimestamp } from '../../database/sql.ts';
 import { NOTE_JSON, NOTES_WITH_AUTHOR } from '../../notes/note-json.ts';
+import { familyAdditions } from './family-additions.ts';
 
 /** A member as stored, before anything is derived from it. */
 export type MemberRecord = Omit<Member, 'libraryState'>;
@@ -36,6 +37,7 @@ const ORDER_BY: Record<SortOrder, SQL> = {
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
   playtime_asc: sql`"playtimeForever", ${BY_NAME}`,
   name_asc: BY_NAME,
+  added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,
 };
 
 @Injectable()
@@ -51,49 +53,31 @@ export class LibraryRepository {
         p.avatar_url AS "avatarUrl",
         p.profile_url AS "profileUrl",
         a.last_sync_status AS "lastSyncStatus",
-        CASE WHEN s.id IS NOT NULL THEN json_build_object(
-          'collectedAt', ${isoTimestamp(sql`s.collected_at`)},
+        CASE WHEN a.library_collected_at IS NOT NULL THEN json_build_object(
+          'collectedAt', ${isoTimestamp(sql`a.library_collected_at`)},
           'gameCount', totals.game_count,
           'reportsPlaytime', totals.reports_playtime
-        ) END AS "snapshot"
+        ) END AS "library"
       FROM family_memberships m
       JOIN steam_accounts a ON a.id = m.steam_account_id
       LEFT JOIN steam_profile_cache p ON p.steam_account_id = a.id
-      LEFT JOIN LATERAL (
-        SELECT id, collected_at
-        FROM library_snapshots
-        WHERE steam_account_id = a.id
-        ORDER BY snapshot_date DESC
-        LIMIT 1
-      ) s ON true
-      LEFT JOIN LATERAL (
+      CROSS JOIN LATERAL (
         SELECT
-          count(*) FILTER (WHERE is_owned) AS game_count,
+          count(*) FILTER (WHERE status = 'owned') AS game_count,
           coalesce(bool_or(playtime_forever > 0), false) AS reports_playtime
-        FROM library_snapshot_games
-        WHERE snapshot_id = s.id
-      ) totals ON true
+        FROM account_games
+        WHERE steam_account_id = a.id AND status <> 'removed'
+      ) totals
       WHERE m.family_id = ${familyId}
       ORDER BY m.joined_at, m.id
     `);
     return rows;
   }
 
-  /** The library holds the games that a current member owns or has played, by latest snapshot. */
+  /** The library holds the games that a current member owns or has played. */
   async findGames(familyId: string, { sort, offset, ...filter }: GameQuery): Promise<GamePage> {
     const { rows } = await this.db.execute<GamePage & Record<string, unknown>>(sql`
-      WITH latest_snapshots AS (
-        SELECT m.steam_account_id, s.id AS snapshot_id
-        FROM family_memberships m
-        CROSS JOIN LATERAL (
-          SELECT id
-          FROM library_snapshots
-          WHERE steam_account_id = m.steam_account_id
-          ORDER BY snapshot_date DESC
-          LIMIT 1
-        ) s
-        WHERE m.family_id = ${familyId}
-      ),
+      WITH additions AS (${familyAdditions(familyId)}),
       tags_by_game AS (
         SELECT tg.appid, array_agg(t.id ORDER BY lower(t.name)) AS tag_ids
         FROM family_tags t
@@ -112,28 +96,31 @@ export class LibraryRepository {
           g.appid,
           coalesce(g.name, 'App ' || g.appid) AS name,
           g.icon_url AS "iconUrl",
-          sum(sg.playtime_forever) AS "playtimeForever",
-          sum(sg.playtime_2weeks) AS "playtime2weeks",
+          sum(ag.playtime_forever) AS "playtimeForever",
+          sum(ag.playtime_2weeks) AS "playtime2weeks",
           json_agg(
             json_build_object(
-              'steamAccountId', latest.steam_account_id,
-              'playtimeForever', sg.playtime_forever,
-              'playtime2weeks', sg.playtime_2weeks
+              'steamAccountId', ag.steam_account_id,
+              'playtimeForever', ag.playtime_forever,
+              'playtime2weeks', ag.playtime_2weeks
             )
-            ORDER BY sg.playtime_forever DESC, latest.steam_account_id
+            ORDER BY ag.playtime_forever DESC, ag.steam_account_id
           ) AS playtimes,
           coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '{}') AS "tagIds",
           coalesce((SELECT notes FROM notes_by_game WHERE appid = g.appid), '[]') AS notes,
-          array_agg(latest.steam_account_id) FILTER (WHERE sg.playtime_forever > 0) AS played_by
-        FROM latest_snapshots latest
-        JOIN library_snapshot_games sg ON sg.snapshot_id = latest.snapshot_id
-        JOIN games g ON g.appid = sg.appid
+          (SELECT ${isoTimestamp(sql`added_at`)} FROM additions WHERE appid = g.appid)
+            AS "addedAt",
+          array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by
+        FROM family_memberships m
+        JOIN account_games ag ON ag.steam_account_id = m.steam_account_id
+        JOIN games g ON g.appid = ag.appid
+        WHERE m.family_id = ${familyId} AND ag.status <> 'removed'
         GROUP BY g.appid
-        HAVING bool_or(sg.is_owned OR sg.playtime_forever > 0)
+        HAVING bool_or(ag.status = 'owned' OR ag.playtime_forever > 0)
       ),
       matches AS (
         SELECT appid, name, "iconUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds",
-          notes
+          notes, "addedAt"
         FROM library
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
       ),

@@ -37,7 +37,7 @@ export function memberName(member: { displayName: string | null; steamId64: stri
 }
 
 export function sharesPlaytime(member: Member): boolean {
-  return member.snapshot?.reportsPlaytime ?? false;
+  return member.library?.reportsPlaytime ?? false;
 }
 
 /** Without it, every game would wrongly look unplayed. */
@@ -47,18 +47,18 @@ export function isPlaytimeKnown(member: Member): boolean {
 
 /** Whether the member's games are missing from the library for a reason other than owning none. */
 export function isOwnershipUnknown(member: Member): boolean {
-  return member.snapshot === null;
+  return member.library === null;
 }
 
 export function describeLibrary(member: Member): string {
-  const { snapshot, libraryState } = member;
-  if (!snapshot) {
+  const { library, libraryState } = member;
+  if (!library) {
     if (libraryState === 'unavailable') return 'Library is private';
     return member.lastSyncStatus === 'error' ? 'Collection failed' : 'Not collected yet';
   }
   if (libraryState === 'empty') return 'Owns no games';
-  const parts = [pluralize(snapshot.gameCount, 'game')];
-  if (snapshot.gameCount > 0 && !snapshot.reportsPlaytime) parts.push('playtime not shared');
-  if (libraryState === 'stale') parts.push(`as of ${formatDate(snapshot.collectedAt)}`);
+  const parts = [pluralize(library.gameCount, 'game')];
+  if (library.gameCount > 0 && !library.reportsPlaytime) parts.push('playtime not shared');
+  if (libraryState === 'stale') parts.push(`as of ${formatDate(library.collectedAt)}`);
   return parts.join(', ');
 }

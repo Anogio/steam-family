@@ -3,7 +3,7 @@ import { describeError } from '../../shared/errors.ts';
 import { SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import type { CollectionOutcome } from '../domain/collection-report.ts';
-import { SnapshotsRepository } from '../infrastructure/snapshots.repository.ts';
+import { AccountGamesRepository } from '../infrastructure/account-games.repository.ts';
 
 /** The only implementation of library collection. Callers decide which accounts to collect. */
 @Injectable()
@@ -13,7 +13,7 @@ export class CollectLibraries {
   constructor(
     private readonly steam: SteamGateway,
     private readonly accounts: SteamAccountsRepository,
-    private readonly snapshots: SnapshotsRepository,
+    private readonly accountGames: AccountGamesRepository,
   ) {}
 
   /** Never rejects because of one account: its failure is reported as that account's outcome. */
@@ -54,7 +54,7 @@ export class CollectLibraries {
       await this.accounts.recordSyncStatus(account.id, 'unavailable');
       return { kind: 'unavailable' };
     }
-    await this.snapshots.saveDailySnapshot(account.id, library, new Date());
+    await this.accountGames.save(account.id, library, new Date());
     return { kind: 'success', gameCount: library.owned.length };
   }
 

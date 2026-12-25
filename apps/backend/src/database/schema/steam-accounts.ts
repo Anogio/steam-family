@@ -10,6 +10,8 @@ export const steamAccounts = pgTable(
     steamId64: text('steam_id64').notNull().unique(),
     lastSyncAttemptAt: timestamp('last_sync_attempt_at', { withTimezone: true }),
     lastSyncStatus: syncStatus('last_sync_status'),
+    /** When the library was last read. Empty until the first successful collection. */
+    libraryCollectedAt: timestamp('library_collected_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('steam_accounts_steam_id64_format', sql`${table.steamId64} ~ '^[0-9]{17}$'`)],

@@ -88,7 +88,7 @@ describe('creating a family with members', () => {
     expect(status).toBe(201);
     expect((await client.get(`/families/${body.id}/members`)).body[0]).toMatchObject({
       libraryState: 'unavailable',
-      snapshot: null,
+      library: null,
     });
   });
 });
@@ -108,7 +108,7 @@ describe('adding a member', () => {
       steamId64: BOB,
       displayName: 'Player 802',
       libraryState: 'collected',
-      snapshot: { gameCount: 1 },
+      library: { gameCount: 1 },
     });
     expect(app.steam.requestedLibraries).toEqual([BOB]);
     expect(await app.query('SELECT 1 FROM users')).toHaveLength(1);
@@ -165,6 +165,7 @@ describe('removing a member', () => {
   test('keeps the account, its history and its other families', async () => {
     const home = await createFamily(ALICE);
     const other = await createFamily(CAROL);
+    app.steam.owns(BOB, game(10, 60));
     const bobId = await app.addMember(home.client, home.path, BOB);
     await other.client.post(`${other.path}/members`, { steamId64: BOB });
 
@@ -172,8 +173,8 @@ describe('removing a member', () => {
 
     expect((await home.client.get(`${home.path}/members`)).body).toHaveLength(1);
     expect((await other.client.get(`${other.path}/members`)).body).toHaveLength(2);
-    const snapshots = 'SELECT 1 FROM library_snapshots WHERE steam_account_id = $1';
-    expect(await app.query(snapshots, [bobId])).toHaveLength(1);
+    const history = 'SELECT 1 FROM playtime_history WHERE steam_account_id = $1';
+    expect(await app.query(history, [bobId])).toHaveLength(1);
     expect((await home.client.delete(`${home.path}/members/${bobId}`)).status).toBe(404);
   });
 
@@ -222,7 +223,7 @@ test('any member can rename and delete the family, which leaves global data in p
     (SELECT count(*)::int FROM steam_accounts) AS accounts,
     (SELECT count(*)::int FROM users) AS users,
     (SELECT count(*)::int FROM games) AS games,
-    (SELECT count(*)::int FROM library_snapshots) AS snapshots`);
+    (SELECT count(*)::int FROM account_games) AS account_games`);
   expect(counts).toEqual({
     families: 0,
     memberships: 0,
@@ -231,7 +232,7 @@ test('any member can rename and delete the family, which leaves global data in p
     accounts: 2,
     users: 2,
     games: 1,
-    snapshots: 2,
+    account_games: 1,
   });
 });
 

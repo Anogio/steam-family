@@ -20,11 +20,11 @@ test('gamesPath only names the filters in use', () => {
 });
 
 test('playtime is known when it is reported, or when there is nothing to report', () => {
-  const snapshot = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
+  const library = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
   const known = (libraryState: Member['libraryState'], reportsPlaytime: boolean | null) =>
     isPlaytimeKnown({
       libraryState,
-      snapshot: reportsPlaytime === null ? null : { ...snapshot, reportsPlaytime },
+      library: reportsPlaytime === null ? null : { ...library, reportsPlaytime },
     } as Member);
   expect(known('collected', true)).toBe(true);
   expect(known('collected', false)).toBe(false);
@@ -41,28 +41,25 @@ describe('describeLibrary', () => {
     profileUrl: null,
     lastSyncStatus: 'success',
     libraryState: 'collected',
-    snapshot: { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2, reportsPlaytime: true },
+    library: { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2, reportsPlaytime: true },
     ...overrides,
   });
-  const snapshot = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
+  const library = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
 
   test.each<[string, Partial<Member>]>([
     ['2 games', {}],
-    ['2 games, playtime not shared', { snapshot: { ...snapshot, reportsPlaytime: false } }],
+    ['2 games, playtime not shared', { library: { ...library, reportsPlaytime: false } }],
     ['2 games, as of Mar 1, 2026', { libraryState: 'stale' }],
     [
       'Owns no games',
-      { libraryState: 'empty', snapshot: { ...snapshot, gameCount: 0, reportsPlaytime: false } },
+      { libraryState: 'empty', library: { ...library, gameCount: 0, reportsPlaytime: false } },
     ],
-    ['Library is private', { libraryState: 'unavailable', snapshot: null }],
+    ['Library is private', { libraryState: 'unavailable', library: null }],
     [
       'Collection failed',
-      { libraryState: 'never_collected', lastSyncStatus: 'error', snapshot: null },
+      { libraryState: 'never_collected', lastSyncStatus: 'error', library: null },
     ],
-    [
-      'Not collected yet',
-      { libraryState: 'never_collected', lastSyncStatus: null, snapshot: null },
-    ],
+    ['Not collected yet', { libraryState: 'never_collected', lastSyncStatus: null, library: null }],
   ])('%s', (expected, overrides) => {
     expect(describeLibrary(member(overrides))).toBe(expected);
   });

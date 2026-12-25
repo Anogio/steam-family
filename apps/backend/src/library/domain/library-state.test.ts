@@ -10,6 +10,6 @@ test.each([
   ['error', { gameCount: 4 }, 'stale'],
   ['unavailable', { gameCount: 4 }, 'stale'],
   ['error', { gameCount: 0 }, 'stale'],
-] as const)('status %s with snapshot %o is %s', (status, snapshot, expected) => {
-  expect(deriveLibraryState(status, snapshot)).toBe(expected);
+] as const)('status %s with library %o is %s', (status, library, expected) => {
+  expect(deriveLibraryState(status, library)).toBe(expected);
 });

@@ -53,9 +53,12 @@ Integration tests create their own databases and never touch your development da
 - The daily worker collects the library of every member.
 - Adding people reads their libraries first, and saves them right away. An account whose library cannot
   be read is refused. Only the creator of a family may keep their own library private.
-- Each account has at most one snapshot per UTC day. A successful collection replaces that day's
-  snapshot in one transaction. A failed one changes nothing.
-- The family library is computed from each current member's latest snapshot.
+- A successful collection replaces what is known about the account's games in one transaction. A
+  failed one changes nothing. The family library shows these current games.
+- A game gets an `added_at` date when it first becomes owned. The games of an account's first
+  successful collection get none, because nobody knows when they were bought. A game that disappears
+  is kept as `removed`, so that it does not look new if it comes back.
+- Total playtime is also saved once per UTC day. A later collection on the same day replaces it.
 - The worker exits with code 1 if any collection failed unexpectedly. Private libraries are expected
   and do not count as failures.
 
@@ -64,14 +67,18 @@ Integration tests create their own databases and never touch your development da
 - It lists the games that a member owns or has played. Borrowed games count like any other playtime.
 - "Unplayed by me" includes games that only other members own.
 - Members can write one note per game, with a thumbs up or down. Notes belong to the family, and stay
-  when their author leaves. The "New" tab lists them, newest first.
+  when their author leaves.
+- The "New" tab lists notes and the games that are new to the family, newest first. A game is new when
+  every member who owns or owned it got it after joining. Dates are those of the collection that found
+  the game, up to a day late. Free games appear when someone first plays them, and games that were
+  hidden on Steam appear when their owner shows them again.
 - Filtering by several tags shows the games that have all of them.
 - The API searches, filters, sorts and returns 100 games at a time. With "Group by tag", each group
   is a list of its own, so a game with several tags appears in several groups.
 - Any Steam user can sign in and create families. Every member has the same rights. The last one cannot
   leave: they delete the family instead.
-- Snapshots of past days are kept, although nothing shows them yet. They grow by about one row per
-  game, per member, per day.
+- The playtime of past days is kept, although nothing shows it yet. It grows by about one row per
+  played game, per member, per day.
 
 ## What to know about Steam
 

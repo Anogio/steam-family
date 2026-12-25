@@ -64,6 +64,7 @@ export function LibraryDisplay({
         <option value="playtime_desc">Most played</option>
         <option value="recent_playtime_desc">Most played recently</option>
         <option value="playtime_asc">Least played</option>
+        <option value="added_desc">Recently added</option>
         <option value="name_asc">Name</option>
       </select>
     </div>

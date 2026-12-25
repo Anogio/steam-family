@@ -2,12 +2,14 @@
 
 export type SyncStatus = 'success' | 'unavailable' | 'error';
 
-export interface CurrentUser {
+export interface AccountSummary {
   steamAccountId: string;
   steamId64: string;
   displayName: string | null;
   avatarUrl: string | null;
 }
+
+export type CurrentUser = AccountSummary;
 
 export interface Family {
   id: string;
@@ -24,15 +26,12 @@ export interface Family {
  */
 export type LibraryState = 'never_collected' | 'unavailable' | 'collected' | 'empty' | 'stale';
 
-export interface Member {
-  steamAccountId: string;
-  steamId64: string;
-  displayName: string | null;
-  avatarUrl: string | null;
+export interface Member extends AccountSummary {
   profileUrl: string | null;
   lastSyncStatus: SyncStatus | null;
   libraryState: LibraryState;
-  snapshot: {
+  /** As of the last successful collection. */
+  library: {
     collectedAt: string;
     /** Owned games only. */
     gameCount: number;
@@ -48,20 +47,26 @@ export interface MemberPlaytime {
   playtime2weeks: number | null;
 }
 
-export interface Game {
+export interface GameSummary {
   appid: number;
   /** Falls back to the AppID when Steam provides no name. */
   name: string;
   iconUrl: string | null;
+}
+
+export interface Game extends GameSummary {
   playtimeForever: number;
   playtime2weeks: number | null;
   playtimes: MemberPlaytime[];
   tagIds: string[];
   /** Newest first. */
   notes: Note[];
+  /** When the game became new to the family, or `null` if it was there from the start. */
+  addedAt: string | null;
 }
 
-export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
+export type SortOrder =
+  'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc' | 'added_desc';
 
 /** Up to 100 of the games that match a request, in the requested order. */
 export interface GamePage {
@@ -87,26 +92,23 @@ export interface GameReviews {
 export interface Note {
   id: string;
   /** Possibly someone who has left the family since. */
-  author: {
-    steamAccountId: string;
-    steamId64: string;
-    displayName: string | null;
-    avatarUrl: string | null;
-  };
+  author: AccountSummary;
   text: string;
   thumbsUp: boolean;
   createdAt: string;
 }
 
-/** A note outside of the game it is about. */
-export interface GameNote extends Note {
-  game: { appid: number; name: string; iconUrl: string | null };
-}
+/** Something that happened in a family. */
+export type NewsItem = { id: string; date: string } & (
+  | { kind: 'note'; note: Note; game: GameSummary }
+  /** Games that were new to the family, grouped by member and day. */
+  | { kind: 'games_added'; member: AccountSummary; games: GameSummary[] }
+);
 
-/** Up to 20 notes, newest first. */
-export interface NotePage {
-  notes: GameNote[];
-  noteCount: number;
+/** Up to 20 items, newest first. */
+export interface NewsPage {
+  items: NewsItem[];
+  itemCount: number;
 }
 
 export interface Tag {

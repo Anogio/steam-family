@@ -4,12 +4,12 @@ import { SteamModule } from '../steam/steam.module.ts';
 import { CollectLibraries } from './application/collect-libraries.ts';
 import { ImportAccounts } from './application/import-accounts.ts';
 import { RunDailyCollection } from './application/run-daily-collection.ts';
-import { SnapshotsRepository } from './infrastructure/snapshots.repository.ts';
+import { AccountGamesRepository } from './infrastructure/account-games.repository.ts';
 
 /** Kept apart from the library's HTTP API so that the worker loads only what it needs. */
 @Module({
   imports: [SteamModule, GamesModule],
-  providers: [CollectLibraries, ImportAccounts, RunDailyCollection, SnapshotsRepository],
+  providers: [CollectLibraries, ImportAccounts, RunDailyCollection, AccountGamesRepository],
   exports: [CollectLibraries, ImportAccounts, RunDailyCollection],
 })
 export class CollectionModule {}

@@ -2,22 +2,19 @@ import {
   Body,
   Controller,
   Delete,
-  Get,
   HttpCode,
   HttpStatus,
   Param,
   Put,
-  Query,
   UseGuards,
 } from '@nestjs/common';
-import type { NotePage } from '@steam-family/api-types';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../families/family-access.guard.ts';
 import { GamesRepository } from '../games/games.repository.ts';
 import { AppError } from '../shared/errors.ts';
-import { appidPipe, offsetSchema, storableText, ZodPipe } from '../shared/validation.ts';
+import { appidPipe, storableText, ZodPipe } from '../shared/validation.ts';
 import { NotesRepository } from './notes.repository.ts';
 
 const noteSchema = z.object(
@@ -34,7 +31,7 @@ const noteSchema = z.object(
   { error: 'Write something first' },
 );
 
-@Controller('families/:familyId')
+@Controller('families/:familyId/games/:appid/note')
 @UseGuards(FamilyAccessGuard)
 export class NotesController {
   constructor(
@@ -42,16 +39,8 @@ export class NotesController {
     private readonly games: GamesRepository,
   ) {}
 
-  @Get('notes')
-  list(
-    @Param('familyId') familyId: string,
-    @Query('offset', new ZodPipe(offsetSchema)) offset: number,
-  ): Promise<NotePage> {
-    return this.notes.list(familyId, offset);
-  }
-
   /** Each member has at most one note per game, so saving again replaces it. */
-  @Put('games/:appid/note')
+  @Put()
   @HttpCode(HttpStatus.NO_CONTENT)
   async save(
     @Param('familyId') familyId: string,
@@ -68,7 +57,7 @@ export class NotesController {
     );
   }
 
-  @Delete('games/:appid/note')
+  @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(
     @Param('familyId') familyId: string,

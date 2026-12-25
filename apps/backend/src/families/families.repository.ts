@@ -53,7 +53,7 @@ export class FamiliesRepository {
     await this.db.update(families).set({ name }).where(eq(families.id, familyId));
   }
 
-  /** Memberships, tags and tag assignments go with it. Steam accounts and snapshots stay. */
+  /** Memberships, tags and tag assignments go with it. Steam accounts and their games stay. */
   async delete(familyId: string): Promise<void> {
     await this.db.delete(families).where(eq(families.id, familyId));
   }

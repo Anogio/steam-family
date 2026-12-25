@@ -40,12 +40,12 @@ describe('aggregation', () => {
       ],
       tagIds: [],
       notes: [],
+      addedAt: null,
     });
     expect(body.games[0].playtime2weeks).toBeNull();
   });
 
-  test('uses only the latest snapshot of each member', async () => {
-    await app.query('UPDATE library_snapshots SET snapshot_date = snapshot_date - 1');
+  test('shows what each member has now', async () => {
     app.steam.owns(BOB, game(10, 60));
     await app.collect(bobId);
     const { body } = await client.get(`${path}/library`);
@@ -143,10 +143,10 @@ describe('finding games', () => {
 });
 
 describe('borrowed games', () => {
-  const memberSnapshot = async (id: string) =>
+  const memberLibrary = async (id: string) =>
     (await client.get(`${path}/members`)).body.find(
       (member: { steamAccountId: string }) => member.steamAccountId === id,
-    ).snapshot;
+    ).library;
 
   test('count like any other playtime, without counting as owned', async () => {
     app.steam.borrows(ALICE, game(30, 40, 7));
@@ -157,7 +157,7 @@ describe('borrowed games', () => {
       { steamAccountId: bobId, playtimeForever: 500, playtime2weeks: null },
       { steamAccountId: aliceId, playtimeForever: 40, playtime2weeks: 7 },
     ]);
-    expect((await memberSnapshot(aliceId)).gameCount).toBe(2);
+    expect((await memberLibrary(aliceId)).gameCount).toBe(2);
   });
 
   test('are listed when someone played them, even if no member owns them', async () => {
@@ -173,14 +173,14 @@ describe('unknown is not zero', () => {
       (candidate: { steamAccountId: string }) => candidate.steamAccountId === id,
     );
 
-  test('a member without a snapshot is reported as unknown, not as empty', async () => {
+  test('a member whose library was never read is reported as unknown, not as empty', async () => {
     const carol = await app.signIn(CAROL);
     app.steam.isPrivate(CAROL);
     path = `/families/${(await carol.post('/families', { name: 'Other' })).body.id}`;
     const { body } = await carol.get(`${path}/members`);
     expect(body[0]).toMatchObject({
       libraryState: 'unavailable',
-      snapshot: null,
+      library: null,
     });
   });
 
@@ -189,7 +189,7 @@ describe('unknown is not zero', () => {
     const carolId = await app.addMember(client, path, CAROL);
     expect(await member(carolId)).toMatchObject({
       libraryState: 'empty',
-      snapshot: { gameCount: 0 },
+      library: { gameCount: 0 },
     });
   });
 
@@ -198,16 +198,16 @@ describe('unknown is not zero', () => {
     expect(await app.collect(bobId)).toEqual({ kind: 'error' });
     expect(await member(bobId)).toMatchObject({
       libraryState: 'stale',
-      snapshot: { gameCount: 2 },
+      library: { gameCount: 2 },
     });
     expect(appids((await client.get(`${path}/library`)).body)).toContain(30);
   });
 
   test('flags members whose games all report zero minutes', async () => {
-    expect((await member(bobId)).snapshot.reportsPlaytime).toBe(true);
+    expect((await member(bobId)).library.reportsPlaytime).toBe(true);
     app.steam.owns(BOB, game(10, 0), game(30, 0));
     await app.collect(bobId);
-    expect((await member(bobId)).snapshot.reportsPlaytime).toBe(false);
+    expect((await member(bobId)).library.reportsPlaytime).toBe(false);
   });
 });
 
