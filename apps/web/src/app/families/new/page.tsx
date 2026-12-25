@@ -14,8 +14,7 @@ export default async function NewFamilyPage() {
     <main className={styles.main}>
       <h1>Create a family</h1>
       <p className={styles.lead}>
-        Pick the people whose games you want to see together. They don’t need to have signed in
-        here, and you can add or remove people later.
+        Add members of your Steam family to view all of your games together.
       </p>
       <div className={styles.wide}>
         <CreateFamilyForm user={user} />
