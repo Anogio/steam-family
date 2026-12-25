@@ -16,6 +16,7 @@ export interface MemberRecord {
   snapshot: {
     date: string;
     collectedAt: string;
+    /** Owned games only. */
     gameCount: number;
     /**
      * `false` when every game has zero minutes. Steam reports zeros, without saying so, for owners
@@ -25,13 +26,21 @@ export interface MemberRecord {
   } | null;
 }
 
+export interface MemberPlaytime {
+  steamAccountId: string;
+  isOwned: boolean;
+  playtimeForever: number;
+  playtime2weeks: number | null;
+}
+
 export interface GameRecord {
   appid: number;
   name: string | null;
   iconUrl: string | null;
   playtimeForever: number;
   playtime2weeks: number | null;
-  owners: { steamAccountId: string; playtimeForever: number; playtime2weeks: number | null }[];
+  /** One per member who owns the game, or who played it without owning it. */
+  playtimes: MemberPlaytime[];
   tagIds: string[];
 }
 
@@ -84,7 +93,9 @@ export class LibraryRepository {
         LIMIT 1
       ) s ON true
       LEFT JOIN LATERAL (
-        SELECT count(*) AS game_count, coalesce(bool_or(playtime_forever > 0), false) AS reports_playtime
+        SELECT
+          count(*) FILTER (WHERE is_owned) AS game_count,
+          coalesce(bool_or(playtime_forever > 0), false) AS reports_playtime
         FROM library_snapshot_games
         WHERE snapshot_id = s.id
       ) totals ON true
@@ -94,7 +105,7 @@ export class LibraryRepository {
     return rows;
   }
 
-  /** One row per game found in the latest snapshot of at least one current member. */
+  /** One row per game that at least one current member owns, according to their latest snapshot. */
   async listGames(familyId: string, query: LibraryQuery): Promise<GameRecord[]> {
     const conditions = [sql`true`];
     if (query.appid !== undefined) conditions.push(sql`sg.appid = ${query.appid}`);
@@ -138,17 +149,19 @@ export class LibraryRepository {
         json_agg(
           json_build_object(
             'steamAccountId', latest.steam_account_id,
+            'isOwned', sg.is_owned,
             'playtimeForever', sg.playtime_forever,
             'playtime2weeks', sg.playtime_2weeks
           )
           ORDER BY sg.playtime_forever DESC, latest.steam_account_id
-        ) AS owners,
+        ) AS playtimes,
         coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '[]'::json) AS "tagIds"
       FROM latest_snapshots latest
       JOIN library_snapshot_games sg ON sg.snapshot_id = latest.snapshot_id
       JOIN games g ON g.appid = sg.appid
       WHERE ${sql.join(conditions, sql` AND `)}
       GROUP BY g.appid
+      HAVING bool_or(sg.is_owned)
       ORDER BY ${ORDER_BY[query.sort]}
     `);
     return rows;

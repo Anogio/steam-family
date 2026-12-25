@@ -31,8 +31,10 @@ export interface Member {
   } | null;
 }
 
-export interface GameOwner {
+/** Of a member who owns the game, or who played it without owning it. */
+export interface MemberPlaytime {
   steamAccountId: string;
+  isOwned: boolean;
   playtimeForever: number;
   playtime2weeks: number | null;
 }
@@ -43,7 +45,7 @@ export interface Game {
   iconUrl: string | null;
   playtimeForever: number;
   playtime2weeks: number | null;
-  owners: GameOwner[];
+  playtimes: MemberPlaytime[];
   tagIds: string[];
 }
 

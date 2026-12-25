@@ -46,14 +46,16 @@ export function GameList({ games, ...rowProps }: GameListProps) {
 type GameRowProps = Omit<GameListProps, 'games'> & { game: Game };
 
 function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: GameRowProps) {
-  const owners = game.owners.flatMap((owner) => {
-    const member = members.find((candidate) => candidate.steamAccountId === owner.steamAccountId);
+  const playtimes = game.playtimes.flatMap((playtime) => {
+    const member = members.find(
+      (candidate) => candidate.steamAccountId === playtime.steamAccountId,
+    );
     if (!member) return [];
-    const style = { '--member': colors.get(owner.steamAccountId) } as CSSProperties;
-    return [{ ...owner, style, name: memberName(member), known: sharesPlaytime(member) }];
+    const style = { '--member': colors.get(playtime.steamAccountId) } as CSSProperties;
+    return [{ ...playtime, style, name: memberName(member), known: sharesPlaytime(member) }];
   });
   const gameTags = tags.filter((tag) => game.tagIds.includes(tag.id));
-  const isPlaytimeKnown = owners.some((owner) => owner.known);
+  const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
 
   return (
     <li className={styles.game}>
@@ -89,26 +91,30 @@ function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: G
       </div>
       <div className={styles.playtime}>
         <div className={styles.bar} aria-hidden="true">
-          {owners
-            .filter((owner) => owner.playtimeForever > 0)
-            .map((owner) => (
+          {playtimes
+            .filter((playtime) => playtime.playtimeForever > 0)
+            .map((playtime) => (
               <span
-                key={owner.steamAccountId}
+                key={playtime.steamAccountId}
                 style={{
-                  ...owner.style,
-                  width: `${(owner.playtimeForever / longestPlaytime) * 100}%`,
+                  ...playtime.style,
+                  width: `${(playtime.playtimeForever / longestPlaytime) * 100}%`,
                   background: 'var(--member)',
                 }}
               />
             ))}
         </div>
-        <ul className={styles.owners} aria-label="Owners">
-          {owners.map((owner) => (
-            <li key={owner.steamAccountId} className={styles.owner} style={owner.style}>
+        <ul className={styles.memberPlaytimes} aria-label="Playtime by member">
+          {playtimes.map((playtime) => (
+            <li
+              key={playtime.steamAccountId}
+              className={styles.memberPlaytime}
+              style={playtime.style}
+            >
               <span>
-                {owner.name}{' '}
+                {playtime.name}{' '}
                 <span className={styles.soft}>
-                  {owner.known ? formatPlaytime(owner.playtimeForever) : 'not shared'}
+                  {playtime.known ? formatPlaytime(playtime.playtimeForever) : 'not shared'}
                 </span>
               </span>
             </li>

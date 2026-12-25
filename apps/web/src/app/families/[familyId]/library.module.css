@@ -185,20 +185,20 @@
   min-width: 2px;
 }
 
-.owners {
+.memberPlaytimes {
   display: flex;
   flex-wrap: wrap;
   gap: 0.1rem 1rem;
   font-size: 0.9rem;
 }
 
-.owner {
+.memberPlaytime {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.owner::before {
+.memberPlaytime::before {
   flex: none;
   width: 9px;
   height: 9px;

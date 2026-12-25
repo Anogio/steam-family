@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   integer,
@@ -38,6 +39,8 @@ export const librarySnapshotGames = pgTable(
       .references(() => games.appid),
     playtimeForever: integer('playtime_forever').notNull(),
     playtime2weeks: integer('playtime_2weeks'),
+    /** `false` for a game that the account played without owning it, such as a borrowed one. */
+    isOwned: boolean('is_owned').notNull().default(true),
   },
   (table) => [
     primaryKey({ columns: [table.snapshotId, table.appid] }),

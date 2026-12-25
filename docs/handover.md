@@ -29,6 +29,11 @@ Private libraries were also checked against the real Steam API, with accounts th
   key read its owner's data. That account cannot be used to test the private library case.
 - **The key also reads "friends only" libraries of its owner's friends.** Changing the key to another
   account's can therefore make some libraries unavailable. Friend lists get no such exception.
+- **Borrowed games** are missing from the owned games. Steam lists them among the games played in the
+  last two weeks, so their totals are carried over from one snapshot to the next.
+- **The key also returns everything its owner ever played** (`ClientGetLastPlayedTimes`, which Steam
+  does not document). The answer names no account, so it is matched by comparing playtime. The
+  collection works without it.
 - **Zero playtime for every game** means the member hides their total playtime. Steam does not say
   so explicitly. The interface shows "playtime not shared". Someone who really never played anything
   looks the same. The member can change it in their Steam privacy settings.
@@ -47,8 +52,9 @@ Private libraries were also checked against the real Steam API, with accounts th
   picked. The API itself does not refuse others, because a library can become private at any time.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
-- "Unplayed by me" includes games that only other members own. Steam does not report playtime on
-  borrowed games, so one played through family sharing still counts as unplayed.
+- "Unplayed by me" includes games that only other members own.
+- Playtime on borrowed games counts like any other. It is stored in the same table, where `is_owned`
+  only decides which games the family has and how many each member owns.
 - Snapshot rows use a composite primary key instead of a separate id.
 - Added beyond the specification: a name search and sorting by name.
 
@@ -58,6 +64,8 @@ Private libraries were also checked against the real Steam API, with accounts th
   friends, which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - "Friends only" libraries can be read only for Steam friends of the API key's owner. Steam sign-in
   gives no access to a user's data.
+- Borrowed games last played more than two weeks before an account's first collection are unknown until
+  they are played again, except for the owner of the API key.
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.

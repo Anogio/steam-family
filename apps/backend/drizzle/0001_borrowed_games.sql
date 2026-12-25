@@ -1,0 +1,1 @@
+ALTER TABLE "library_snapshot_games" ADD COLUMN "is_owned" boolean DEFAULT true NOT NULL;

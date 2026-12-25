@@ -4,6 +4,7 @@ import { describeError } from '../../shared/errors.ts';
 import { SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import type { CollectionOutcome } from '../domain/collection-report.ts';
+import { isHistoryOf, mergeLibrary } from '../domain/played-games.ts';
 import { SnapshotsRepository } from '../infrastructure/snapshots.repository.ts';
 
 /** The only implementation of library collection. Callers decide which accounts to collect. */
@@ -66,8 +67,30 @@ export class CollectLibraries {
       await this.accounts.recordSyncStatus(account.id, 'unavailable');
       return { kind: 'unavailable' };
     }
-    await this.snapshots.saveDailySnapshot(account.id, library.games, new Date());
-    return { kind: 'success', gameCount: library.games.length };
+    const owned = library.games;
+    const [recentlyPlayed, keyOwnerPlaytime, previous] = await Promise.all([
+      this.orNothing(account.id, this.steam.getRecentlyPlayedGames(account.steamId64)),
+      this.orNothing(account.id, this.steam.getKeyOwnerPlaytime()),
+      this.snapshots.findLatestEntries(account.id),
+    ]);
+    const fullHistory = isHistoryOf(owned, keyOwnerPlaytime) ? keyOwnerPlaytime : [];
+    const entries = mergeLibrary({ owned, recentlyPlayed, fullHistory, previous });
+    await this.snapshots.saveDailySnapshot(account.id, entries, new Date());
+    return { kind: 'success', gameCount: owned.length };
+  }
+
+  /** Borrowed games are an addition: without them, the owned games are still worth saving. */
+  private async orNothing<T>(steamAccountId: string, request: Promise<T[]>): Promise<T[]> {
+    try {
+      return await request;
+    } catch (error) {
+      this.logger.warn({
+        event: 'borrowed_games_not_collected',
+        steamAccountId,
+        reason: describeError(error),
+      });
+      return [];
+    }
   }
 
   private async recordFailure(steamAccountId: string, error: unknown): Promise<CollectionOutcome> {

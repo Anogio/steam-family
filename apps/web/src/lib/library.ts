@@ -42,8 +42,8 @@ export function filterGames(
 }
 
 function hasPlayed(game: Game, steamAccountId: string): boolean {
-  return game.owners.some(
-    (owner) => owner.steamAccountId === steamAccountId && owner.playtimeForever > 0,
+  return game.playtimes.some(
+    (playtime) => playtime.steamAccountId === steamAccountId && playtime.playtimeForever > 0,
   );
 }
 

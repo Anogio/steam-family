@@ -5,7 +5,7 @@ export interface SteamProfile {
   profileUrl: string | null;
 }
 
-export interface OwnedGame {
+export interface SteamGame {
   appid: number;
   name: string | null;
   iconUrl: string | null;
@@ -16,7 +16,13 @@ export interface OwnedGame {
 }
 
 /** `unavailable` means Steam answered but withheld the library, which is never an empty library. */
-export type OwnedGamesResult = { kind: 'available'; games: OwnedGame[] } | { kind: 'unavailable' };
+export type OwnedGamesResult = { kind: 'available'; games: SteamGame[] } | { kind: 'unavailable' };
+
+/** Total playtime on one game, in minutes. */
+export interface GamePlaytime {
+  appid: number;
+  playtimeForever: number;
+}
 
 /** `unavailable` means the account hides its friend list. */
 export type FriendIdsResult = { kind: 'available'; steamId64s: string[] } | { kind: 'unavailable' };
@@ -33,4 +39,8 @@ export abstract class SteamGateway {
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getOwnedGames(steamId64: string): Promise<OwnedGamesResult>;
+  /** Games of the last two weeks, borrowed ones included. Empty when the account hides them. */
+  abstract getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]>;
+  /** Everything the API key's owner ever played, borrowed games included. Steam never says who. */
+  abstract getKeyOwnerPlaytime(): Promise<GamePlaytime[]>;
 }

@@ -4,7 +4,15 @@ import { formatPlaytime } from './format';
 import { describeLibrary, filterGames, groupByTag, isPlaytimeKnown } from './library';
 
 function game(appid: number, name: string, playtimeForever: number, tagIds: string[] = []): Game {
-  return { appid, name, playtimeForever, tagIds, iconUrl: null, playtime2weeks: null, owners: [] };
+  return {
+    appid,
+    name,
+    playtimeForever,
+    tagIds,
+    iconUrl: null,
+    playtime2weeks: null,
+    playtimes: [],
+  };
 }
 
 const games = [
@@ -32,15 +40,20 @@ describe('filterGames', () => {
     ]);
   });
   test('keeps games that a member never played, including games of others', () => {
-    const owner = (steamAccountId: string, playtimeForever: number) => ({
+    const playtime = (steamAccountId: string, playtimeForever: number, isOwned = true) => ({
       steamAccountId,
+      isOwned,
       playtimeForever,
       playtime2weeks: null,
     });
     const owned = [
-      { ...game(1, 'Played', 60), owners: [owner('me', 60)] },
-      { ...game(2, 'Played by others', 60), owners: [owner('me', 0), owner('other', 60)] },
-      { ...game(3, 'Owned by others', 30), owners: [owner('other', 30)] },
+      { ...game(1, 'Played', 60), playtimes: [playtime('me', 60)] },
+      { ...game(2, 'Played by others', 60), playtimes: [playtime('me', 0), playtime('other', 60)] },
+      { ...game(3, 'Owned by others', 30), playtimes: [playtime('other', 30)] },
+      {
+        ...game(4, 'Borrowed', 90),
+        playtimes: [playtime('me', 60, false), playtime('other', 30)],
+      },
     ];
     expect(names(filterGames(owned, { ...all, tagIds: [], unplayedBy: 'me' }))).toEqual([
       'Played by others',

@@ -114,6 +114,31 @@ describe('getOwnedGames', () => {
   });
 });
 
+test('getRecentlyPlayedGames maps games, and hidden ones are an empty list', async () => {
+  const { gateway } = gatewayAnswering(
+    json({
+      response: {
+        total_count: 1,
+        games: [{ appid: 10, name: 'A', playtime_forever: 90, playtime_2weeks: 30 }],
+      },
+    }),
+    json({ response: {} }),
+  );
+  expect(await gateway.getRecentlyPlayedGames(ID)).toEqual([
+    { appid: 10, name: 'A', iconUrl: null, playtimeForever: 90, playtime2weeks: 30 },
+  ]);
+  expect(await gateway.getRecentlyPlayedGames(ID)).toEqual([]);
+});
+
+test('getKeyOwnerPlaytime rejects an answer without games', async () => {
+  const { gateway } = gatewayAnswering(
+    json({ response: { games: [{ appid: 10, playtime_forever: 90, first_playtime: 1 }] } }),
+    json({ response: {} }),
+  );
+  expect(await gateway.getKeyOwnerPlaytime()).toEqual([{ appid: 10, playtimeForever: 90 }]);
+  await expect(gateway.getKeyOwnerPlaytime()).rejects.toBeInstanceOf(SteamApiError);
+});
+
 test('getProfiles requests at most 100 accounts at a time', async () => {
   const { gateway, fetchFn } = gatewayAnswering(json({ response: { players: [] } }));
   await gateway.getProfiles(Array.from({ length: 150 }, () => ID));

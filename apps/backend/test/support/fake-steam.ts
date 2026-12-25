@@ -1,15 +1,16 @@
 import {
   type FriendIdsResult,
-  type OwnedGame,
+  type GamePlaytime,
   type OwnedGamesResult,
   SteamApiError,
+  type SteamGame,
   SteamGateway,
   type SteamProfile,
 } from '../../src/steam/application/steam-gateway.ts';
 
 type Library = OwnedGamesResult | 'failing';
 
-export function game(appid: number, playtimeForever: number, playtime2weeks?: number): OwnedGame {
+export function game(appid: number, playtimeForever: number, playtime2weeks?: number): SteamGame {
   return {
     appid,
     name: `Game ${appid}`,
@@ -24,6 +25,9 @@ export class FakeSteam extends SteamGateway {
   private readonly friends = new Map<string, string[]>();
   /** Account by custom URL name. */
   readonly customUrls = new Map<string, string>();
+  private readonly recentGames = new Map<string, SteamGame[]>();
+  /** `failing` stands for an endpoint that Steam changed or removed. */
+  keyOwnerPlaytime: GamePlaytime[] | 'failing' = [];
   readonly unknownProfiles = new Set<string>();
   profilesFail = false;
   /** Every library request, in order. */
@@ -34,6 +38,8 @@ export class FakeSteam extends SteamGateway {
   reset(): void {
     this.libraries.clear();
     this.friends.clear();
+    this.recentGames.clear();
+    this.keyOwnerPlaytime = [];
     this.customUrls.clear();
     this.unknownProfiles.clear();
     this.profilesFail = false;
@@ -41,8 +47,13 @@ export class FakeSteam extends SteamGateway {
     this.onLibraryRequest = async () => {};
   }
 
-  owns(steamId64: string, ...games: OwnedGame[]): void {
+  owns(steamId64: string, ...games: SteamGame[]): void {
     this.libraries.set(steamId64, { kind: 'available', games });
+  }
+
+  /** Replaces the games of the last two weeks, owned or not. */
+  recentlyPlayed(steamId64: string, ...games: SteamGame[]): void {
+    this.recentGames.set(steamId64, games);
   }
 
   isPrivate(steamId64: string): void {
@@ -77,6 +88,16 @@ export class FakeSteam extends SteamGateway {
         avatarUrl: null,
         profileUrl: null,
       }));
+  }
+
+  async getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]> {
+    return this.recentGames.get(steamId64) ?? [];
+  }
+
+  async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {
+    if (this.keyOwnerPlaytime === 'failing')
+      throw new SteamApiError('Steam answered with HTTP 404');
+    return this.keyOwnerPlaytime;
   }
 
   async getOwnedGames(steamId64: string): Promise<OwnedGamesResult> {

@@ -2,9 +2,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import {
   type FriendIdsResult,
-  type OwnedGame,
+  type GamePlaytime,
   type OwnedGamesResult,
   SteamApiError,
+  type SteamGame,
   SteamGateway,
   type SteamProfile,
 } from '../application/steam-gateway.ts';
@@ -15,21 +16,26 @@ const PROFILES_PER_REQUEST = 100;
 
 const minutes = z.number().int().nonnegative();
 
+const appid = z.number().int().positive();
+
+const gameSchema = z.object({
+  appid,
+  name: z.string().optional(),
+  img_icon_url: z.string().optional(),
+  playtime_forever: minutes,
+  playtime_2weeks: minutes.optional(),
+});
+
 const ownedGamesSchema = z.object({
-  response: z.object({
-    game_count: minutes.optional(),
-    games: z
-      .array(
-        z.object({
-          appid: z.number().int().positive(),
-          name: z.string().optional(),
-          img_icon_url: z.string().optional(),
-          playtime_forever: minutes,
-          playtime_2weeks: minutes.optional(),
-        }),
-      )
-      .optional(),
-  }),
+  response: z.object({ game_count: minutes.optional(), games: z.array(gameSchema).optional() }),
+});
+
+const recentGamesSchema = z.object({
+  response: z.object({ games: z.array(gameSchema).default([]) }),
+});
+
+const keyOwnerPlaytimeSchema = z.object({
+  response: z.object({ games: z.array(z.object({ appid, playtime_forever: minutes })) }),
 });
 
 const profilesSchema = z.object({
@@ -152,18 +158,30 @@ export class SteamWebApiGateway extends SteamGateway {
     if (games.length !== response.game_count || uniqueAppids.size !== games.length) {
       throw new SteamApiError('Steam returned an incomplete library');
     }
-    return {
-      kind: 'available',
-      games: games.map(
-        (game): OwnedGame => ({
-          appid: game.appid,
-          name: game.name || null,
-          iconUrl: game.img_icon_url ? `${ICON_URL}/${game.appid}/${game.img_icon_url}.jpg` : null,
-          playtimeForever: game.playtime_forever,
-          playtime2weeks: game.playtime_2weeks ?? null,
-        }),
-      ),
-    };
+    return { kind: 'available', games: games.map(toSteamGame) };
+  }
+
+  async getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]> {
+    const { response } = await this.request(
+      '/IPlayerService/GetRecentlyPlayedGames/v1/',
+      { steamid: steamId64 },
+      recentGamesSchema,
+      LIBRARY_POLICY,
+    );
+    return response.games.map(toSteamGame);
+  }
+
+  async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {
+    const { response } = await this.request(
+      '/IPlayerService/ClientGetLastPlayedTimes/v1/',
+      {},
+      keyOwnerPlaytimeSchema,
+      LIBRARY_POLICY,
+    );
+    return response.games.map((game) => ({
+      appid: game.appid,
+      playtimeForever: game.playtime_forever,
+    }));
   }
 
   private async request<T extends z.ZodType>(
@@ -213,6 +231,16 @@ export class SteamWebApiGateway extends SteamGateway {
     if (!parsed.success) throw new SteamApiError('Steam returned an unexpected response');
     return parsed.data;
   }
+}
+
+function toSteamGame(game: z.infer<typeof gameSchema>): SteamGame {
+  return {
+    appid: game.appid,
+    name: game.name || null,
+    iconUrl: game.img_icon_url ? `${ICON_URL}/${game.appid}/${game.img_icon_url}.jpg` : null,
+    playtimeForever: game.playtime_forever,
+    playtime2weeks: game.playtime_2weeks ?? null,
+  };
 }
 
 function parseJson(body: string): unknown {
