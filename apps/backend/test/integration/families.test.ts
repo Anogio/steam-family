@@ -24,6 +24,71 @@ test('a first login followed by family creation makes the creator a member', asy
   expect((await client.get('/families')).body).toMatchObject([{ name: 'Home', memberCount: 1 }]);
 });
 
+describe('creating a family with members', () => {
+  const create = (client: ApiClient, steamId64s: unknown) =>
+    client.post('/families', { name: 'Home', steamId64s });
+
+  test('adds everyone before collecting, with the creator first', async () => {
+    const client = await app.signIn(ALICE);
+    const membersAtFirstCollection = Promise.withResolvers<number>();
+    app.steam.onLibraryRequest = async () => {
+      const rows = await app.query('SELECT 1 FROM family_memberships');
+      membersAtFirstCollection.resolve(rows.length);
+    };
+
+    // Listing the creator or the same person twice is harmless.
+    const { status, body } = await create(client, [CAROL, BOB, ALICE, BOB]);
+
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ name: 'Home', memberCount: 3 });
+    expect(await membersAtFirstCollection.promise).toBe(3);
+    await app.settle();
+    expect(app.steam.requestedLibraries.toSorted()).toEqual([ALICE, BOB, CAROL]);
+    const { body: members } = await client.get(`/families/${body.id}/members`);
+    expect(members[0].steamId64).toBe(ALICE);
+    expect(members).toMatchObject(Array(3).fill({ libraryState: 'empty', isCollecting: false }));
+  });
+
+  test('collects a large family completely, a few accounts at a time', async () => {
+    const client = await app.signIn(ALICE);
+    let running = 0;
+    let mostRunning = 0;
+    app.steam.onLibraryRequest = async () => {
+      mostRunning = Math.max(mostRunning, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+    };
+    const others = Array.from({ length: 20 }, (_, index) =>
+      String(76561197960270000n + BigInt(index)),
+    );
+
+    const { body } = await create(client, others);
+    const { body: members } = await client.get(`/families/${body.id}/members`);
+    expect(members.at(-1).isCollecting).toBe(true);
+    await app.settle();
+
+    expect(app.steam.requestedLibraries).toHaveLength(21);
+    expect(mostRunning).toBe(4);
+  });
+
+  test('creates nothing if one of the accounts is not valid', async () => {
+    const client = await app.signIn(ALICE);
+    app.steam.unknownProfiles.add(CAROL);
+    expect((await create(client, [BOB, CAROL])).status).toBe(404);
+    for (const invalid of [[BOB, '123'], [42], 'everyone', Array(51).fill(BOB)]) {
+      expect((await create(client, invalid)).status).toBe(400);
+    }
+    expect((await client.get('/families')).body).toEqual([]);
+    expect(await app.query('SELECT 1 FROM steam_accounts')).toHaveLength(1);
+  });
+
+  test('works when Steam is down', async () => {
+    const client = await app.signIn(ALICE);
+    app.steam.profilesFail = true;
+    expect(await create(client, [BOB])).toMatchObject({ status: 201, body: { memberCount: 2 } });
+  });
+});
+
 describe('adding a member', () => {
   const add = async (path: string, client: ApiClient, steamId64 = BOB) =>
     client.post(`${path}/members`, { steamId64 });

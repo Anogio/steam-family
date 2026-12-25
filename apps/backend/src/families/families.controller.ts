@@ -24,16 +24,26 @@ const familySchema = z.object(
 );
 type FamilyBody = z.infer<typeof familySchema>;
 
+const newFamilySchema = familySchema.extend({
+  /** Accounts that join together with the creator. */
+  steamId64s: z
+    .array(z.string({ error: 'steamId64s must contain strings' }), {
+      error: 'steamId64s must be a list',
+    })
+    .max(50, 'Add 50 accounts or fewer at once')
+    .default([]),
+});
+
 @Controller('families')
 export class FamiliesController {
   constructor(private readonly families: FamiliesService) {}
 
   @Post()
   create(
-    @Body(new ZodPipe(familySchema)) body: FamilyBody,
+    @Body(new ZodPipe(newFamilySchema)) body: z.infer<typeof newFamilySchema>,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<FamilySummary> {
-    return this.families.create(body.name, user);
+    return this.families.create(body.name, user, body.steamId64s);
   }
 
   @Get()

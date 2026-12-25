@@ -5,6 +5,10 @@ import { SteamGateway, type SteamProfile } from './steam-gateway.ts';
 
 const PROFILE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
+export type ProfilesLookup =
+  /** Accounts that do not exist are absent. */
+  { kind: 'answered'; profiles: Map<string, SteamProfile> } | { kind: 'steam_unreachable' };
+
 export type ProfileLookup =
   { kind: 'found'; profile: SteamProfile } | { kind: 'not_found' } | { kind: 'steam_unreachable' };
 
@@ -18,10 +22,19 @@ export class SteamProfiles {
   ) {}
 
   async lookUp(steamId64: string): Promise<ProfileLookup> {
+    const lookup = await this.lookUpAll([steamId64]);
+    if (lookup.kind === 'steam_unreachable') return lookup;
+    const profile = lookup.profiles.get(steamId64);
+    return profile ? { kind: 'found', profile } : { kind: 'not_found' };
+  }
+
+  async lookUpAll(steamId64s: string[]): Promise<ProfilesLookup> {
     try {
-      const profiles = await this.steam.getProfiles([steamId64]);
-      const profile = profiles.find((candidate) => candidate.steamId64 === steamId64);
-      return profile ? { kind: 'found', profile } : { kind: 'not_found' };
+      const profiles = await this.steam.getProfiles(steamId64s);
+      return {
+        kind: 'answered',
+        profiles: new Map(profiles.map((profile) => [profile.steamId64, profile])),
+      };
     } catch (error) {
       this.logger.warn({ event: 'profile_lookup_failed', reason: describeError(error) });
       return { kind: 'steam_unreachable' };

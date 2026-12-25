@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, sql } from 'drizzle-orm';
-import { DATABASE, type Database, isForeignKeyViolation } from '../database/database.provider.ts';
+import {
+  DATABASE,
+  type Database,
+  type Executor,
+  isForeignKeyViolation,
+} from '../database/database.provider.ts';
 import { families, familyMemberships } from '../database/schema/index.ts';
 import type { SteamProfile } from '../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../steam/infrastructure/steam-accounts.repository.ts';
@@ -12,6 +17,12 @@ export interface FamilySummary {
   memberCount: number;
 }
 
+export interface NewMember {
+  steamId64: string;
+  /** `null` when Steam could not provide it. */
+  profile: SteamProfile | null;
+}
+
 export type RemovalResult = 'removed' | 'not_a_member' | 'last_member';
 
 @Injectable()
@@ -21,7 +32,12 @@ export class FamiliesRepository {
     private readonly accounts: SteamAccountsRepository,
   ) {}
 
-  async create(name: string, creator: { userId: string; steamAccountId: string }): Promise<string> {
+  /** The family appears with all its members at once, or not at all. */
+  async create(
+    name: string,
+    creator: { userId: string; steamAccountId: string },
+    members: NewMember[],
+  ): Promise<string> {
     return this.db.transaction(async (tx) => {
       const [family] = await tx
         .insert(families)
@@ -31,6 +47,9 @@ export class FamiliesRepository {
       await tx
         .insert(familyMemberships)
         .values({ familyId: family.id, steamAccountId: creator.steamAccountId });
+      // Accounts are always written in the same order, so concurrent creations cannot deadlock.
+      const ordered = members.toSorted((a, b) => a.steamId64.localeCompare(b.steamId64));
+      for (const member of ordered) await this.insertMember(tx, family.id, member);
       return family.id;
     });
   }
@@ -76,20 +95,10 @@ export class FamiliesRepository {
   /** Returns `null` if the family was deleted in the meantime. */
   async addMember(
     familyId: string,
-    steamId64: string,
-    profile: SteamProfile | null,
+    member: NewMember,
   ): Promise<{ steamAccountId: string; created: boolean } | null> {
     try {
-      return await this.db.transaction(async (tx) => {
-        const account = await this.accounts.findOrCreate(steamId64, tx);
-        if (profile) await this.accounts.saveProfile(account.id, profile, tx);
-        const inserted = await tx
-          .insert(familyMemberships)
-          .values({ familyId, steamAccountId: account.id })
-          .onConflictDoNothing()
-          .returning({ id: familyMemberships.id });
-        return { steamAccountId: account.id, created: inserted.length > 0 };
-      });
+      return await this.db.transaction((tx) => this.insertMember(tx, familyId, member));
     } catch (error) {
       if (isForeignKeyViolation(error)) return null;
       throw error;
@@ -122,6 +131,22 @@ export class FamiliesRepository {
         );
       return 'removed';
     });
+  }
+
+  private async insertMember(
+    executor: Executor,
+    familyId: string,
+    { steamId64, profile }: NewMember,
+  ): Promise<{ steamAccountId: string; created: boolean }> {
+    const account = await this.accounts.findOrCreate(steamId64, executor);
+    if (profile) await this.accounts.saveProfile(account.id, profile, executor);
+    const inserted = await executor
+      .insert(familyMemberships)
+      // `now()` is the same in a whole transaction, which would leave new families unordered.
+      .values({ familyId, steamAccountId: account.id, joinedAt: sql`clock_timestamp()` })
+      .onConflictDoNothing()
+      .returning({ id: familyMemberships.id });
+    return { steamAccountId: account.id, created: inserted.length > 0 };
   }
 
   private selectSummaries() {
