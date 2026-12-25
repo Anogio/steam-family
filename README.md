@@ -10,6 +10,7 @@ Steam Families feature.
 | --------------------- | -------------------------------------------------------------------- |
 | `apps/web`            | Next.js frontend. It renders pages.                                  |
 | `apps/backend`        | NestJS API, the daily collection worker and the database migrations. |
+| `packages/api-types`  | Types of the API's answers, shared by both.                          |
 | `.railway/railway.ts` | The Railway project: services, variables, cron schedule.             |
 
 ```text
@@ -58,16 +59,35 @@ Integration tests create their own databases and never touch your development da
 - The worker exits with code 1 if any collection failed unexpectedly. Private libraries are expected
   and do not count as failures.
 
-## Steam API limitations
+## How the library works
+
+- It lists the games that a member owns or has played. Borrowed games count like any other playtime.
+- "Unplayed by me" includes games that only other members own.
+- Filtering by several tags shows the games that have all of them.
+- Any Steam user can sign in and create families. Every member has the same rights. The last one cannot
+  leave: they delete the family instead.
+- Snapshots of past days are kept, although nothing shows them yet. They grow by about one row per
+  game, per member, per day.
+
+## What to know about Steam
 
 - **Private libraries** come back as an empty object. They are reported as unavailable, never as
   empty.
 - **Private playtime.** With "Always keep my total playtime private" enabled, Steam lists the games
   but reports zero minutes for each, without saying so. When every game of a member has zero
-  minutes, the interface says "not shared" instead of showing zeros.
-- **The API key owner's library** is always visible to their own key, even when it is private to
-  everyone else.
+  minutes, the interface says "not shared" instead of showing zeros. Someone who never played
+  anything looks the same.
+- **Borrowed games** are only listed with `include_family_licenses=true`, which Steam does not
+  document. It adds the ones that were played, and `game_count` leaves them out.
+- **Some games stay missing**, such as demos, betas and a few free games like Team Fortress 2.
+  `skip_unvetted_apps=false` avoids losing more.
+- **The API key sees more than the public does:** its owner's library, even a private one, and the
+  "friends only" libraries of its owner's friends. With another account's key, some of these become
+  unavailable. Friend lists get no such exception.
+- **There is no search by display name.** People are found among the signed-in user's Steam friends,
+  which needs a public friend list, or by profile link, custom URL name or SteamID64.
+- All users share the quota of one key.
 
 ## Deployment
 
-See [docs/deployment.md](docs/deployment.md). Open points are in [docs/handover.md](docs/handover.md).
+See [docs/deployment.md](docs/deployment.md).

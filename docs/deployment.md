@@ -74,6 +74,12 @@ read -rs KEY && printf %s "$KEY" | railway variable set STEAM_API_KEY --stdin --
 read -rs KEY && printf %s "$KEY" | railway variable set STEAM_API_KEY --stdin --service worker
 ```
 
+The new key's owner matters: see [What to know about Steam](../README.md#what-to-know-about-steam).
+
+## Backups
+
+This setup does not configure any database backup. Turn them on in Railway if you want them.
+
 ## Checking the daily collection
 
 ```bash
