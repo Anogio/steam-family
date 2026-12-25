@@ -9,7 +9,7 @@ export interface GameQuery {
   untagged?: boolean;
   /** Only games that the user never played, whether or not they own them. */
   unplayedByMe: boolean;
-  /** Only games that someone in the family wrote a note about. */
+  /** Only games that someone in the family wrote a comment about. */
   annotated: boolean;
   sort: SortOrder;
 }

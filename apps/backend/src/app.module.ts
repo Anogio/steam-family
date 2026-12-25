@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.ts';
+import { CommentsModule } from './comments/comments.module.ts';
 import { DatabaseModule } from './database/database.module.ts';
 import { FamiliesModule } from './families/families.module.ts';
 import { LibraryModule } from './library/library.module.ts';
 import { NewsModule } from './news/news.module.ts';
-import { NotesModule } from './notes/notes.module.ts';
 import { ErrorFilter } from './shared/error.filter.ts';
 import { HealthController } from './shared/health.controller.ts';
 import { SteamDirectoryModule } from './steam/steam-directory.module.ts';
@@ -18,7 +18,7 @@ import { TagsModule } from './tags/tags.module.ts';
     FamiliesModule,
     LibraryModule,
     NewsModule,
-    NotesModule,
+    CommentsModule,
     SteamDirectoryModule,
     TagsModule,
   ],

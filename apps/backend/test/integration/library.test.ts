@@ -44,7 +44,7 @@ describe('aggregation', () => {
         { steamAccountId: bobId, playtimeForever: 50, playtime2weeks: null },
       ],
       tagIds: [],
-      notes: [],
+      comments: [],
       addedAt: null,
     });
     expect(body.games[1].playtime2weeks).toBeNull();

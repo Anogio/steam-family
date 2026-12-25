@@ -1,7 +1,7 @@
-import type { Game, GameReviews, Member, Note, Tag } from '@steam-family/api-types';
+import type { Comment, Game, GameReviews, Member, Tag } from '@steam-family/api-types';
 import type { CSSProperties } from 'react';
+import { CommentCard } from '@/components/comment-card';
 import { GameCover } from '@/components/game-cover';
-import { NoteCard } from '@/components/note-card';
 import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { formatDate, formatMonth, formatPlaytime, formatSize, pluralize } from '@/lib/format';
@@ -16,7 +16,7 @@ export interface GameCardContext {
   colors: Map<string, string>;
   currentSteamAccountId: string;
   onEditTags: (game: Game) => void;
-  onEditNote: (game: Game) => void;
+  onEditComment: (game: Game) => void;
 }
 
 type GameListProps = GameCardContext & { games: Game[] };
@@ -50,7 +50,8 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
     .toSorted((a, b) => b.playtime2weeks - a.playtime2weeks);
   const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
   const gameTags = tags.filter((tag) => game.tagIds.includes(tag.id));
-  const isOwnNote = (note: Note) => note.author.steamAccountId === props.currentSteamAccountId;
+  const isOwnComment = (comment: Comment) =>
+    comment.author.steamAccountId === props.currentSteamAccountId;
 
   return (
     <li className={styles.game}>
@@ -114,17 +115,17 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
           </div>
         )}
         {game.addedAt && <p className={ui.hint}>Added {formatDate(game.addedAt)}</p>}
-        {game.notes.map((note) => (
-          <NoteCard
-            key={note.id}
-            note={note}
+        {game.comments.map((comment) => (
+          <CommentCard
+            key={comment.id}
+            comment={comment}
             actions={
-              isOwnNote(note) && (
+              isOwnComment(comment) && (
                 <button
                   type="button"
                   className={styles.edit}
-                  aria-label={`Edit your note on ${game.name}`}
-                  onClick={() => props.onEditNote(game)}
+                  aria-label={`Edit your comment on ${game.name}`}
+                  onClick={() => props.onEditComment(game)}
                 >
                   Edit
                 </button>
@@ -146,14 +147,14 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
           >
             {gameTags.length > 0 ? 'Edit tags' : 'Add tag'}
           </button>
-          {!game.notes.some(isOwnNote) && (
+          {!game.comments.some(isOwnComment) && (
             <button
               type="button"
               className={styles.edit}
-              aria-label={`Add a note to ${game.name}`}
-              onClick={() => props.onEditNote(game)}
+              aria-label={`Add a comment to ${game.name}`}
+              onClick={() => props.onEditComment(game)}
             >
-              Add note
+              Add comment
             </button>
           )}
         </div>

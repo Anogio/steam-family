@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { NewsPage } from '@steam-family/api-types';
 import { sql } from 'drizzle-orm';
+import { COMMENT_JSON, COMMENTS_WITH_AUTHOR } from '../comments/comment-json.ts';
 import { DATABASE, type Database } from '../database/database.provider.ts';
 import { isoTimestamp } from '../database/sql.ts';
 import { familyAdditions } from '../library/infrastructure/family-additions.ts';
-import { NOTE_JSON, NOTES_WITH_AUTHOR } from '../notes/note-json.ts';
 import { ACCOUNT_JSON } from '../steam/infrastructure/account-json.ts';
 
 const PAGE_SIZE = 20;
@@ -26,12 +26,12 @@ export class NewsRepository {
       WITH additions AS (${familyAdditions(familyId)}),
       items AS (
         SELECT
-          n.id::text AS id,
-          n.created_at AS date,
-          json_build_object('kind', 'note', 'note', ${NOTE_JSON}, 'game', ${GAME_JSON}) AS content
-        FROM ${NOTES_WITH_AUTHOR}
-        JOIN games g ON g.appid = n.appid
-        WHERE n.family_id = ${familyId}
+          c.id::text AS id,
+          c.created_at AS date,
+          json_build_object('kind', 'comment', 'comment', ${COMMENT_JSON}, 'game', ${GAME_JSON}) AS content
+        FROM ${COMMENTS_WITH_AUTHOR}
+        JOIN games g ON g.appid = c.appid
+        WHERE c.family_id = ${familyId}
         UNION ALL
         SELECT
           account.id || '/' || (a.added_at AT TIME ZONE 'UTC')::date,

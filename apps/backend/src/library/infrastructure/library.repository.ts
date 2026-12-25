@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { GamePage, Member, SortOrder } from '@steam-family/api-types';
 import { type SQL, sql } from 'drizzle-orm';
+import { COMMENT_JSON, COMMENTS_WITH_AUTHOR } from '../../comments/comment-json.ts';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
 import { isoTimestamp } from '../../database/sql.ts';
-import { NOTE_JSON, NOTES_WITH_AUTHOR } from '../../notes/note-json.ts';
 import { familyAdditions } from './family-additions.ts';
 
 /** A member as stored, before anything is derived from it. */
@@ -19,7 +19,7 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
-  /** Only games that someone in the family wrote a note about. */
+  /** Only games that someone in the family wrote a comment about. */
   annotated?: boolean;
   appid?: number;
 }
@@ -85,11 +85,11 @@ export class LibraryRepository {
         WHERE t.family_id = ${familyId}
         GROUP BY tg.appid
       ),
-      notes_by_game AS (
-        SELECT n.appid, json_agg(${NOTE_JSON} ORDER BY n.created_at DESC, n.id) AS notes
-        FROM ${NOTES_WITH_AUTHOR}
-        WHERE n.family_id = ${familyId}
-        GROUP BY n.appid
+      comments_by_game AS (
+        SELECT c.appid, json_agg(${COMMENT_JSON} ORDER BY c.created_at DESC, c.id) AS comments
+        FROM ${COMMENTS_WITH_AUTHOR}
+        WHERE c.family_id = ${familyId}
+        GROUP BY c.appid
       ),
       library AS (
         SELECT
@@ -110,7 +110,7 @@ export class LibraryRepository {
             ORDER BY ag.playtime_forever DESC, ag.steam_account_id
           ) AS playtimes,
           coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '{}') AS "tagIds",
-          coalesce((SELECT notes FROM notes_by_game WHERE appid = g.appid), '[]') AS notes,
+          coalesce((SELECT comments FROM comments_by_game WHERE appid = g.appid), '[]') AS comments,
           (SELECT ${isoTimestamp(sql`added_at`)} FROM additions WHERE appid = g.appid)
             AS "addedAt",
           array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by
@@ -123,7 +123,7 @@ export class LibraryRepository {
       ),
       matches AS (
         SELECT appid, name, "iconUrl", "coverUrl", "releaseDate", "installedSize", "playtimeForever",
-          "playtime2weeks", playtimes, "tagIds", notes, "addedAt"
+          "playtime2weeks", playtimes, "tagIds", comments, "addedAt"
         FROM library
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
       ),
@@ -158,7 +158,7 @@ function filterConditions(filter: GameFilter): SQL[] {
     conditions.push(sql`"tagIds" @> ARRAY[${tagIds}]`);
   }
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
-  if (filter.annotated) conditions.push(sql`json_array_length(notes) > 0`);
+  if (filter.annotated) conditions.push(sql`json_array_length(comments) > 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
   }

@@ -5,8 +5,8 @@ import { games } from './games.ts';
 import { steamAccounts } from './steam-accounts.ts';
 
 /** What a member thinks of a game, shared with one family. They stay when the author leaves. */
-export const gameNotes = pgTable(
-  'game_notes',
+export const gameComments = pgTable(
+  'game_comments',
   {
     id: uuid().primaryKey().defaultRandom(),
     familyId: uuid('family_id')
@@ -26,6 +26,6 @@ export const gameNotes = pgTable(
   (table) => [
     unique().on(table.familyId, table.appid, table.authorSteamAccountId),
     index().on(table.familyId, table.createdAt),
-    check('game_notes_grade_range', sql`${table.grade} BETWEEN 0 AND 10`),
+    check('game_comments_grade_range', sql`${table.grade} BETWEEN 1 AND 10`),
   ],
 );

@@ -3,8 +3,8 @@
 import type { NewsItem, NewsPage } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useState } from 'react';
+import { CommentCard } from '@/components/comment-card';
 import { GameCover } from '@/components/game-cover';
-import { NoteCard } from '@/components/note-card';
 import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
@@ -38,8 +38,8 @@ export function NewsFeed({ familyId, firstPage }: NewsFeedProps) {
     return (
       <>
         <p>
-          Nothing yet. Games that are new to the family show up here within a day, and notes right
-          away.
+          Nothing yet. Games that are new to the family show up here within a day, and comments
+          right away.
         </p>
         <p>
           <Link href={`/families/${familyId}`} className={`${ui.button} ${ui.primary}`}>
@@ -84,12 +84,12 @@ function NewsItemContent({ item }: { item: NewsItem }) {
   return (
     <>
       <h2 className={styles.title}>
-        <span className={styles.notedCover}>
+        <span className={styles.commentdCover}>
           <GameCover game={item.game} />
         </span>
         <StoreLink game={item.game} />
       </h2>
-      <NoteCard note={item.note} />
+      <CommentCard comment={item.comment} />
     </>
   );
 }

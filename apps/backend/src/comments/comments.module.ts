@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { FamilyAccessModule } from '../families/family-access.module.ts';
 import { GamesModule } from '../games/games.module.ts';
-import { NotesController } from './notes.controller.ts';
-import { NotesRepository } from './notes.repository.ts';
+import { CommentsController } from './comments.controller.ts';
+import { CommentsRepository } from './comments.repository.ts';
 
 @Module({
   imports: [FamilyAccessModule, GamesModule],
-  controllers: [NotesController],
-  providers: [NotesRepository],
+  controllers: [CommentsController],
+  providers: [CommentsRepository],
 })
-export class NotesModule {}
+export class CommentsModule {}

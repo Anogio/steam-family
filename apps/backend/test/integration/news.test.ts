@@ -126,16 +126,16 @@ test('a first library that could only be read later is not new', async () => {
   expect((await carol.get(`${other}/news`)).body.items).toEqual([]);
 });
 
-test('mixes notes and added games, newest first, 20 at a time', async () => {
+test('mixes comments and added games, newest first, 20 at a time', async () => {
   app.steam.owns(ALICE, game(10, 100), game(30, 0));
   await app.collect(aliceId);
   const appids = Array.from({ length: 21 }, (_, index) => 100 + index);
   app.steam.owns(CAROL, ...appids.map((appid) => game(appid, 1)));
   await app.addMember(alice, path, CAROL);
   for (const appid of appids) {
-    await alice.put(`${path}/games/${appid}/note`, { text: `Note ${appid}`, grade: 9 });
+    await alice.put(`${path}/games/${appid}/comment`, { text: `Comment ${appid}`, grade: 9 });
   }
-  await alice.put(`${path}/games/100/note`, { text: 'Edits keep their place', grade: 3 });
+  await alice.put(`${path}/games/100/comment`, { text: 'Edits keep their place', grade: 3 });
 
   const first = await news();
   const second = (await alice.get(`${path}/news?offset=20`)).body;

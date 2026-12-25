@@ -21,49 +21,53 @@ beforeEach(async () => {
 });
 
 const write = (client: ApiClient, appid: number, text: string, grade = 9) =>
-  client.put(`${path}/games/${appid}/note`, { text, grade });
+  client.put(`${path}/games/${appid}/comment`, { text, grade });
 const news = async (familyPath = path) => (await alice.get(`${familyPath}/news`)).body;
-const gameNotes = async (appid: number) => (await alice.get(`${path}/library/${appid}`)).body.notes;
+const gameComments = async (appid: number) =>
+  (await alice.get(`${path}/library/${appid}`)).body.comments;
 
-test('a note shows its author, on the game and in the news', async () => {
+test('a comment shows its author, on the game and in the news', async () => {
   expect((await write(bob, 10, '  Great co-op\nwith friends ')).status).toBe(204);
-  const note = {
+  const comment = {
     id: expect.any(String),
     author: { steamId64: BOB, displayName: 'Player 802', avatarUrl: null },
     text: 'Great co-op\nwith friends',
     grade: 9,
     createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
   };
-  expect(await gameNotes(10)).toMatchObject([note]);
+  expect(await gameComments(10)).toMatchObject([comment]);
   expect(await news()).toMatchObject({
-    items: [{ kind: 'note', note, game: { appid: 10, name: 'Game 10', iconUrl: null } }],
+    items: [{ kind: 'comment', comment, game: { appid: 10, name: 'Game 10', iconUrl: null } }],
     itemCount: 1,
   });
 });
 
-test('each member has one note per game, which only they can change', async () => {
+test('each member has one comment per game, which only they can change', async () => {
   await write(bob, 10, 'First');
-  await write(alice, 10, 'Mine', 0);
+  await write(alice, 10, 'Mine', 1);
   await write(bob, 10, 'Second', 10);
   const texts = async () =>
-    (await gameNotes(10)).map((note: { text: string; grade: number }) => [note.text, note.grade]);
+    (await gameComments(10)).map((comment: { text: string; grade: number }) => [
+      comment.text,
+      comment.grade,
+    ]);
   expect(await texts()).toEqual([
-    ['Mine', 0],
+    ['Mine', 1],
     ['Second', 10],
   ]);
-  expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
-  expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
+  expect((await alice.delete(`${path}/games/10/comment`)).status).toBe(204);
+  expect((await alice.delete(`${path}/games/10/comment`)).status).toBe(204);
   expect(await texts()).toEqual([['Second', 10]]);
 });
 
-test('the library can show only games with notes', async () => {
+test('the library can show only games with comments', async () => {
   await write(bob, 20, 'Try this');
   const { body } = await alice.get(`${path}/library?annotated=true`);
   expect(body).toMatchObject({ matchCount: 1, gameCount: 2, games: [{ appid: 20 }] });
 });
 
-test('rejects incomplete notes and unknown games', async () => {
-  const url = `${path}/games/10/note`;
+test('rejects incomplete comments and unknown games', async () => {
+  const url = `${path}/games/10/comment`;
   for (const body of [
     undefined,
     { text: 'No grade' },
@@ -73,7 +77,7 @@ test('rejects incomplete notes and unknown games', async () => {
     { text: 'x'.repeat(501), grade: 9 },
     { text: 'Hi', grade: '9' },
     { text: 'Hi', grade: 7.5 },
-    { text: 'Hi', grade: -1 },
+    { text: 'Hi', grade: 0 },
     { text: 'Hi', grade: 11 },
   ]) {
     expect((await alice.put(url, body)).status).toBe(400);
@@ -89,12 +93,12 @@ test('stays in the family it was written for, even after its author leaves', asy
 
   const other = `/families/${(await alice.post('/families', { name: 'Other' })).body.id}`;
   expect((await news(other)).items).toEqual([]);
-  expect((await alice.get(`${other}/library/10`)).body.notes).toEqual([]);
+  expect((await alice.get(`${other}/library/10`)).body.comments).toEqual([]);
 
   const { body: members } = await alice.get(`${path}/members`);
   await alice.delete(`${path}/members/${members[1].steamAccountId}`);
-  expect(await gameNotes(10)).toMatchObject([{ author: { displayName: 'Player 802' } }]);
+  expect(await gameComments(10)).toMatchObject([{ author: { displayName: 'Player 802' } }]);
 
   expect((await alice.delete(path)).status).toBe(204);
-  expect(await app.query('SELECT 1 FROM game_notes')).toHaveLength(0);
+  expect(await app.query('SELECT 1 FROM game_comments')).toHaveLength(0);
 });

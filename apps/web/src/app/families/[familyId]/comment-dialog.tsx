@@ -1,32 +1,38 @@
 'use client';
 
-import type { Game, Note } from '@steam-family/api-types';
+import type { Comment, Game } from '@steam-family/api-types';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
+import { FieldError } from '@/components/field-error';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import styles from './library.module.css';
 
 const MAX_LENGTH = 500;
-const GRADES = Array.from({ length: 11 }, (_, grade) => grade);
+const GRADES = Array.from({ length: 10 }, (_, index) => index + 1);
 
-interface NoteDialogProps {
+interface CommentDialogProps {
   familyId: string;
   game: Game;
-  /** The user's own note, if they wrote one already. */
-  note: Note | undefined;
+  /** The user's own comment, if they wrote one already. */
+  comment: Comment | undefined;
   onChange: () => void;
   onClose: () => void;
 }
 
-export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDialogProps) {
-  const [text, setText] = useState(note?.text ?? '');
-  const [grade, setGrade] = useState(note?.grade);
+export function CommentDialog({ familyId, game, comment, onChange, onClose }: CommentDialogProps) {
+  const [text, setText] = useState(comment?.text ?? '');
+  const [grade, setGrade] = useState(comment?.grade);
   const { pending, error, run } = useAction();
+  const [submitted, setSubmitted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const textId = useId();
-  const path = `/families/${familyId}/games/${game.appid}/note`;
+  const firstGrade = useRef<HTMLInputElement>(null);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
+  const lacksGrade = grade === undefined;
+  const lacksText = text.trim() === '';
+  const path = `/families/${familyId}/games/${game.appid}/comment`;
 
   function close() {
     form.current?.closest('dialog')?.close();
@@ -34,6 +40,9 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    setSubmitted(true);
+    if (lacksGrade) return firstGrade.current?.focus();
+    if (lacksText) return textArea.current?.focus();
     void run(async () => {
       await callApi('PUT', path, { text, grade });
       onChange();
@@ -50,14 +59,15 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
   }
 
   return (
-    <Dialog title={`Your note on ${game.name}`} onClose={onClose}>
-      <form ref={form} onSubmit={submit} className={styles.noteForm}>
-        <fieldset className={styles.gradeField}>
+    <Dialog title={`Your comment on ${game.name}`} onClose={onClose}>
+      <form ref={form} onSubmit={submit} noValidate className={styles.commentForm}>
+        <fieldset className={styles.gradeField} aria-describedby={`${id}-grade-error`}>
           <legend className={ui.label}>Grade out of 10</legend>
           <div className={styles.grades}>
             {GRADES.map((choice) => (
               <label key={choice} className={styles.grade}>
                 <input
+                  ref={choice === GRADES[0] ? firstGrade : undefined}
                   type="radio"
                   name="grade"
                   required
@@ -68,20 +78,29 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
               </label>
             ))}
           </div>
+          <FieldError id={`${id}-grade-error`}>
+            {submitted && lacksGrade && 'Choose a grade'}
+          </FieldError>
         </fieldset>
         <div className={ui.field}>
-          <label htmlFor={textId} className={ui.label}>
-            Note
+          <label htmlFor={`${id}-text`} className={ui.label}>
+            Comment
           </label>
           <textarea
-            id={textId}
+            ref={textArea}
+            id={`${id}-text`}
             className={ui.input}
             rows={4}
             value={text}
             maxLength={MAX_LENGTH}
             required
+            aria-invalid={submitted && lacksText}
+            aria-describedby={`${id}-text-error`}
             onChange={(event) => setText(event.target.value)}
           />
+          <FieldError id={`${id}-text-error`}>
+            {submitted && lacksText && 'Write a comment'}
+          </FieldError>
           <p className={ui.hint}>Everyone in the family can read it.</p>
         </div>
         {error && (
@@ -91,19 +110,19 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
         )}
         <div className={ui.row}>
           <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={pending}>
-            {pending ? 'Saving…' : 'Save note'}
+            {pending ? 'Saving…' : 'Save comment'}
           </button>
           <button type="button" className={ui.button} onClick={close}>
             Cancel
           </button>
-          {note && (
+          {comment && (
             <button
               type="button"
               className={`${ui.button} ${ui.danger}`}
               disabled={pending}
               onClick={remove}
             >
-              Delete note
+              Delete comment
             </button>
           )}
         </div>

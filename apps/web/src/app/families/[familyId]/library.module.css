@@ -144,7 +144,7 @@
   padding: 2rem 0;
 }
 
-.noteForm {
+.commentForm {
   display: grid;
   gap: 1rem;
 }
@@ -160,9 +160,13 @@
   margin-bottom: 0.4rem;
 }
 
+.gradeField p {
+  margin-top: 0.35rem;
+}
+
 .grades {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 0.3rem;
 }
 
@@ -247,6 +251,6 @@
   }
 
   .grades {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

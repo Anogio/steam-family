@@ -15,45 +15,45 @@ import { FamilyAccessGuard } from '../families/family-access.guard.ts';
 import { GamesRepository } from '../games/games.repository.ts';
 import { AppError } from '../shared/errors.ts';
 import { appidPipe, storableText, ZodPipe } from '../shared/validation.ts';
-import { NotesRepository } from './notes.repository.ts';
+import { CommentsRepository } from './comments.repository.ts';
 
-const GRADE_ERROR = 'Choose a grade from 0 to 10';
+const GRADE_ERROR = 'Choose a grade from 1 to 10';
 
-const noteSchema = z.object(
+const commentSchema = z.object(
   {
-    text: storableText('Write something first').pipe(
+    text: storableText('Write a comment').pipe(
       z
         .string()
         .trim()
-        .min(1, 'Write something first')
-        .max(500, 'Notes must be 500 characters or fewer'),
+        .min(1, 'Write a comment')
+        .max(500, 'Comments must be 500 characters or fewer'),
     ),
-    grade: z.int(GRADE_ERROR).min(0, GRADE_ERROR).max(10, GRADE_ERROR),
+    grade: z.int(GRADE_ERROR).min(1, GRADE_ERROR).max(10, GRADE_ERROR),
   },
-  { error: 'Write something first' },
+  { error: 'Write a comment' },
 );
 
-@Controller('families/:familyId/games/:appid/note')
+@Controller('families/:familyId/games/:appid/comment')
 @UseGuards(FamilyAccessGuard)
-export class NotesController {
+export class CommentsController {
   constructor(
-    private readonly notes: NotesRepository,
+    private readonly comments: CommentsRepository,
     private readonly games: GamesRepository,
   ) {}
 
-  /** Each member has at most one note per game, so saving again replaces it. */
+  /** Each member has at most one comment per game, so saving again replaces it. */
   @Put()
   @HttpCode(HttpStatus.NO_CONTENT)
   async save(
     @Param('familyId') familyId: string,
     @Param('appid', appidPipe) appid: number,
-    @Body(new ZodPipe(noteSchema)) body: z.infer<typeof noteSchema>,
+    @Body(new ZodPipe(commentSchema)) body: z.infer<typeof commentSchema>,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
     if (!(await this.games.exists(appid))) {
       throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found');
     }
-    await this.notes.save(
+    await this.comments.save(
       { familyId, appid, authorSteamAccountId: user.steamAccountId },
       { text: body.text, grade: body.grade },
     );
@@ -66,6 +66,6 @@ export class NotesController {
     @Param('appid', appidPipe) appid: number,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    return this.notes.delete({ familyId, appid, authorSteamAccountId: user.steamAccountId });
+    return this.comments.delete({ familyId, appid, authorSteamAccountId: user.steamAccountId });
   }
 }

@@ -66,7 +66,7 @@ export interface Game extends GameSummary {
   playtimes: MemberPlaytime[];
   tagIds: string[];
   /** Newest first. */
-  notes: Note[];
+  comments: Comment[];
   /** When the game became new to the family, or `null` if it was there from the start. */
   addedAt: string | null;
 }
@@ -92,19 +92,19 @@ export interface GameReviews {
 }
 
 /** What a member thinks of a game. Each member has at most one per game and family. */
-export interface Note {
+export interface Comment {
   id: string;
   /** Possibly someone who has left the family since. */
   author: AccountSummary;
   text: string;
-  /** From 0 to 10. */
+  /** From 1 to 10. */
   grade: number;
   createdAt: string;
 }
 
 /** Something that happened in a family. */
 export type NewsItem = { id: string; date: string } & (
-  | { kind: 'note'; note: Note; game: GameSummary }
+  | { kind: 'comment'; comment: Comment; game: GameSummary }
   /** Games that were new to the family, grouped by member and day. */
   | { kind: 'games_added'; member: AccountSummary; games: GameSummary[] }
 );

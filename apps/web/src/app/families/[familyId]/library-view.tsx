@@ -16,6 +16,7 @@ import {
 import { type FirstPage, useGames } from '@/lib/use-games';
 import { useLibraryUrl } from '@/lib/use-library-url';
 import { useSearchText } from '@/lib/use-search-text';
+import { CommentDialog } from './comment-dialog';
 import { EmptyLibrary } from './empty-library';
 import { GameGroup } from './game-group';
 import { GameResults } from './game-results';
@@ -23,7 +24,6 @@ import styles from './library.module.css';
 import { LibraryBar } from './library-bar';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
-import { NoteDialog } from './note-dialog';
 import { TagDialog } from './tag-dialog';
 
 const MEMBER_COLORS = 8;
@@ -50,7 +50,7 @@ export function LibraryView({
   );
   const [taggedGame, setTaggedGame] = useState<Game | null>(null);
   const [annotatedGame, setAnnotatedGame] = useState<Game | null>(null);
-  /** Increases when tags or notes change, so that lists follow. */
+  /** Increases when tags or comments change, so that lists follow. */
   const [revision, setRevision] = useState(0);
 
   const query = toGameQuery(state, tags, members, currentSteamAccountId);
@@ -121,7 +121,7 @@ export function LibraryView({
     colors,
     currentSteamAccountId,
     onEditTags: setTaggedGame,
-    onEditNote: setAnnotatedGame,
+    onEditComment: setAnnotatedGame,
   };
   const groups = [
     ...tags.map((tag) => ({
@@ -213,11 +213,11 @@ export function LibraryView({
           />
         )}
         {annotatedGame && (
-          <NoteDialog
+          <CommentDialog
             familyId={familyId}
             game={annotatedGame}
-            note={annotatedGame.notes.find(
-              (note) => note.author.steamAccountId === currentSteamAccountId,
+            comment={annotatedGame.comments.find(
+              (comment) => comment.author.steamAccountId === currentSteamAccountId,
             )}
             onChange={reloadGames}
             onClose={() => setAnnotatedGame(null)}
