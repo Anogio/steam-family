@@ -3,12 +3,13 @@
 import type { NewsItem, NewsPage } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useState } from 'react';
+import { GameCover } from '@/components/game-cover';
 import { NoteCard } from '@/components/note-card';
+import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import { AddedGames } from './added-games';
-import { GameTitle } from './game-title';
 import styles from './news-feed.module.css';
 
 interface NewsFeedProps {
@@ -83,7 +84,10 @@ function NewsItemContent({ item }: { item: NewsItem }) {
   return (
     <>
       <h2 className={styles.title}>
-        <GameTitle game={item.game} />
+        <span className={styles.notedCover}>
+          <GameCover game={item.game} />
+        </span>
+        <StoreLink game={item.game} />
       </h2>
       <NoteCard note={item.note} />
     </>

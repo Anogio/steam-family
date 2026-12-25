@@ -1,10 +1,11 @@
 import type { AccountSummary, GameSummary } from '@steam-family/api-types';
 import { useState } from 'react';
 import { Avatar } from '@/components/avatar';
+import { GameCover } from '@/components/game-cover';
+import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { formatDate, pluralize } from '@/lib/format';
 import { memberName } from '@/lib/library';
-import { GameTitle } from './game-title';
 import styles from './news-feed.module.css';
 
 /** Keeps a large bundle from filling the page. */
@@ -33,8 +34,9 @@ export function AddedGames({ member, games, date }: AddedGamesProps) {
       </div>
       <ul className={styles.addedGames}>
         {visible.map((game) => (
-          <li key={game.appid}>
-            <GameTitle game={game} />
+          <li key={game.appid} className={styles.addedGame}>
+            <GameCover game={game} />
+            <StoreLink game={game} />
           </li>
         ))}
       </ul>

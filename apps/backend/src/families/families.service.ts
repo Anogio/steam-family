@@ -3,6 +3,7 @@ import type { Family } from '@steam-family/api-types';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { CollectLibraries } from '../library/application/collect-libraries.ts';
 import { ImportAccounts } from '../library/application/import-accounts.ts';
+import { RefreshStoreDetails } from '../library/application/refresh-store-details.ts';
 import { AppError } from '../shared/errors.ts';
 import { FamiliesRepository } from './families.repository.ts';
 
@@ -12,12 +13,14 @@ export class FamiliesService {
     private readonly families: FamiliesRepository,
     private readonly importAccounts: ImportAccounts,
     private readonly collectLibraries: CollectLibraries,
+    private readonly refreshStoreDetails: RefreshStoreDetails,
   ) {}
 
   async create(name: string, creator: AuthenticatedUser, steamId64s: string[]): Promise<Family> {
     const memberIds = await this.importAccounts.execute([...new Set(steamId64s)]);
     // Unlike the people they add, creators may keep their own library private.
     await this.collectLibraries.collectOne(creator.steamAccountId);
+    await this.refreshStoreDetails.execute();
     return this.families.create(name, creator, memberIds);
   }
 
@@ -42,6 +45,7 @@ export class FamiliesService {
   /** Adding someone who is already a member only updates their library. */
   async addMember(familyId: string, steamId64: string): Promise<void> {
     const accountIds = await this.importAccounts.execute([steamId64]);
+    await this.refreshStoreDetails.execute();
     if (!(await this.families.addMembers(familyId, accountIds))) throw familyNotFound();
   }
 

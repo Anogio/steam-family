@@ -19,7 +19,7 @@
   font-size: 1.15rem;
 }
 
-/* The product in miniature: one game's playtime, split between the people who play it. */
+/* The same colors as the app's icon. */
 .bar {
   display: flex;
   gap: 3px;
@@ -28,7 +28,24 @@
 }
 
 .bar span {
+  flex: 46;
   border-radius: 3px;
+  background: light-dark(#0f8a6d, #45c9a2);
+}
+
+.bar span:nth-child(2) {
+  flex-grow: 27;
+  background: light-dark(#d9622b, #f58a56);
+}
+
+.bar span:nth-child(3) {
+  flex-grow: 18;
+  background: light-dark(#4a66c9, #8ea4ff);
+}
+
+.bar span:nth-child(4) {
+  flex-grow: 9;
+  background: light-dark(#c29410, #e9c04a);
 }
 
 .wide {

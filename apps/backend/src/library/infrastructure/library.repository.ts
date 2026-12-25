@@ -35,7 +35,6 @@ const BY_NAME = sql`name COLLATE "natural_order", appid`;
 const ORDER_BY: Record<SortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
-  playtime_asc: sql`"playtimeForever", ${BY_NAME}`,
   name_asc: BY_NAME,
   added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,
 };
@@ -66,7 +65,8 @@ export class LibraryRepository {
           count(*) FILTER (WHERE status = 'owned') AS game_count,
           coalesce(bool_or(playtime_forever > 0), false) AS reports_playtime
         FROM account_games
-        WHERE steam_account_id = a.id AND status <> 'removed'
+        JOIN games USING (appid)
+        WHERE steam_account_id = a.id AND status <> 'removed' AND is_game
       ) totals
       WHERE m.family_id = ${familyId}
       ORDER BY m.joined_at, m.id
@@ -96,6 +96,7 @@ export class LibraryRepository {
           g.appid,
           coalesce(g.name, 'App ' || g.appid) AS name,
           g.icon_url AS "iconUrl",
+          g.cover_url AS "coverUrl",
           sum(ag.playtime_forever) AS "playtimeForever",
           sum(ag.playtime_2weeks) AS "playtime2weeks",
           json_agg(
@@ -114,12 +115,12 @@ export class LibraryRepository {
         FROM family_memberships m
         JOIN account_games ag ON ag.steam_account_id = m.steam_account_id
         JOIN games g ON g.appid = ag.appid
-        WHERE m.family_id = ${familyId} AND ag.status <> 'removed'
+        WHERE m.family_id = ${familyId} AND g.is_game
+          AND (ag.status = 'owned' OR (ag.status = 'borrowed' AND ag.playtime_forever > 0))
         GROUP BY g.appid
-        HAVING bool_or(ag.status = 'owned' OR ag.playtime_forever > 0)
       ),
       matches AS (
-        SELECT appid, name, "iconUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds",
+        SELECT appid, name, "iconUrl", "coverUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds",
           notes, "addedAt"
         FROM library
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
@@ -134,8 +135,7 @@ export class LibraryRepository {
         (SELECT coalesce(json_agg(to_jsonb(page) - 'position' ORDER BY position), '[]') FROM page)
           AS games,
         (SELECT count(*)::int FROM matches) AS "matchCount",
-        (SELECT count(*)::int FROM library) AS "gameCount",
-        (SELECT coalesce(max("playtimeForever"), 0)::int FROM library) AS "longestPlaytime"
+        (SELECT count(*)::int FROM library) AS "gameCount"
     `);
     const [page] = rows;
     if (!page) throw new Error('The library query returned no row');

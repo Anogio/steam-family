@@ -65,6 +65,9 @@ Integration tests create their own databases and never touch your development da
 ## How the library works
 
 - It lists the games that a member owns or has played. Borrowed games count like any other playtime.
+- Demos and tools are left out.
+- The search, filters and sort are kept in the address, so the back button, a reload and a shared link
+  show the same games.
 - "Unplayed by me" includes games that only other members own.
 - Members can write one note per game, with a thumbs up or down. Notes belong to the family, and stay
   when their author leaves.
@@ -97,6 +100,8 @@ Integration tests create their own databases and never touch your development da
   unavailable. Friend lists get no such exception.
 - **Reviews** come from the store's API, which is public but undocumented. They are not stored. If
   Steam does not answer, games show without them.
+- **Covers, and whether something is a game,** come from the same API. They are saved, and refreshed
+  weekly by the daily collection and when a member is added. Games that left the store have no cover.
 - **There is no search by display name.** People are found among the signed-in user's Steam friends,
   which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - All users share the quota of one key.

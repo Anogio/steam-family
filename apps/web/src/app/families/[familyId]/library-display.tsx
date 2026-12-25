@@ -1,6 +1,7 @@
 import type { SortOrder } from '@steam-family/api-types';
 import ui from '@/components/ui.module.css';
 import { pluralize } from '@/lib/format';
+import { SORT_LABELS } from '@/lib/library';
 import styles from './library.module.css';
 
 interface LibraryDisplayProps {
@@ -37,7 +38,7 @@ export function LibraryDisplay({
         {isFiltered && (
           <button
             type="button"
-            className={styles.editTags}
+            className={styles.clear}
             aria-label="Clear search and filters"
             onClick={onClearFilters}
           >
@@ -61,11 +62,11 @@ export function LibraryDisplay({
         value={sort}
         onChange={(event) => onSortChange(event.target.value as SortOrder)}
       >
-        <option value="playtime_desc">Most played</option>
-        <option value="recent_playtime_desc">Most played recently</option>
-        <option value="playtime_asc">Least played</option>
-        <option value="added_desc">Recently added</option>
-        <option value="name_asc">Name</option>
+        {Object.entries(SORT_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
       </select>
     </div>
   );

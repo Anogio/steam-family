@@ -3,20 +3,20 @@
 import ui from '@/components/ui.module.css';
 import { pluralize } from '@/lib/format';
 import type { useGames } from '@/lib/use-games';
-import { GameList, type GameRowContext } from './game-list';
+import { type GameCardContext, GameList } from './game-list';
 import styles from './library.module.css';
 
 interface GameResultsProps {
   results: ReturnType<typeof useGames>;
-  rowContext: GameRowContext;
+  cardContext: GameCardContext;
 }
 
 /** The games that are loaded so far, with a button for the next ones. */
-export function GameResults({ results, rowContext }: GameResultsProps) {
+export function GameResults({ results, cardContext }: GameResultsProps) {
   const { page, isOutdated, error, retry, nextCount, isLoadingMore, loadMore } = results;
   return (
     <div className={styles.gameResults} aria-busy={isOutdated || isLoadingMore}>
-      {page && page.games.length > 0 && <GameList games={page.games} {...rowContext} />}
+      {page && page.games.length > 0 && <GameList games={page.games} {...cardContext} />}
       {error && (
         <p role="alert" className={ui.error}>
           {error}

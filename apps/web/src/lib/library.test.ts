@@ -1,10 +1,20 @@
 import type { Member } from '@steam-family/api-types';
 import { describe, expect, test } from 'vitest';
 import { formatPlaytime } from './format';
-import { DEFAULT_GAME_QUERY, describeLibrary, gamesPath, isPlaytimeKnown } from './library';
+import {
+  describeLibrary,
+  gamesPath,
+  isPlaytimeKnown,
+  libraryParameters,
+  parseLibraryState,
+  toGameQuery,
+} from './library';
+
+const parse = (address: string) => parseLibraryState(new URLSearchParams(address));
+const PLAIN = parse('');
 
 test('gamesPath only names the filters in use', () => {
-  expect(gamesPath('f1', DEFAULT_GAME_QUERY)).toBe('/families/f1/library?sort=playtime_desc');
+  expect(gamesPath('f1', PLAIN)).toBe('/families/f1/library?sort=playtime_desc');
   expect(
     gamesPath('f1', {
       search: 'R&D 100%',
@@ -15,8 +25,50 @@ test('gamesPath only names the filters in use', () => {
       sort: 'name_asc',
     }),
   ).toBe(
-    '/families/f1/library?sort=name_asc&search=R%26D+100%25&tags=a%2Cb&untagged=true&unplayedByMe=true&annotated=true',
+    '/families/f1/library?search=R%26D+100%25&tags=a%2Cb&unplayedByMe=true&annotated=true&sort=name_asc&untagged=true',
   );
+});
+
+describe('the address of the library', () => {
+  test('stays plain by default', () => {
+    expect(libraryParameters(PLAIN).toString()).toBe('');
+  });
+
+  test('keeps every choice', () => {
+    const state = {
+      search: 'R&D 100%',
+      tagIds: ['a', 'b'],
+      unplayedByMe: true,
+      annotated: true,
+      sort: 'added_desc' as const,
+      groupedByTag: true,
+    };
+    expect(parse(libraryParameters(state).toString())).toEqual(state);
+  });
+
+  test.each([
+    'sort=playtime_asc',
+    'sort=toString',
+    'sort=',
+    'tags=,,',
+    'search=%20%00',
+    'unplayedByMe=maybe',
+  ])('ignores %s', (address) => {
+    expect(parse(address)).toEqual(PLAIN);
+  });
+
+  test('cuts a search that the API would refuse', () => {
+    expect(parse(`search=${'a'.repeat(300)}`).search).toHaveLength(200);
+  });
+
+  test('drops deleted tags, and "unplayed" when the playtime is unknown', () => {
+    const state = parse('tags=gone,kept&unplayedByMe=true');
+    const tags = [{ id: 'kept', name: 'Kept', gameCount: 1 }];
+    expect(toGameQuery(state, tags, [], 'me')).toMatchObject({
+      tagIds: ['kept'],
+      unplayedByMe: false,
+    });
+  });
 });
 
 test('playtime is known when it is reported, or when there is nothing to report', () => {

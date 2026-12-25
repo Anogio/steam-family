@@ -12,7 +12,8 @@ const PAGE_SIZE = 20;
 const GAME_JSON = sql`json_build_object(
   'appid', g.appid,
   'name', coalesce(g.name, 'App ' || g.appid),
-  'iconUrl', g.icon_url
+  'iconUrl', g.icon_url,
+  'coverUrl', g.cover_url
 )`;
 
 @Injectable()

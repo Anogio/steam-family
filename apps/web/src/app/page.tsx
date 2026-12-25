@@ -9,8 +9,6 @@ const LOGIN_ERRORS: Record<string, string> = {
   login_failed: 'Steam could not confirm your sign-in. Try again.',
 };
 
-const BAR_SHARES = [46, 27, 18, 9];
-
 export default async function HomePage({ searchParams }: PageProps<'/'>) {
   if (await findCurrentUser()) {
     const [family] = await getFamilies();
@@ -23,9 +21,10 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
     <main className={styles.main}>
       <h1 className={styles.title}>Every game your family owns</h1>
       <div className={styles.bar} aria-hidden="true">
-        {BAR_SHARES.map((share, index) => (
-          <span key={share} style={{ flexGrow: share, background: `var(--member-${index})` }} />
-        ))}
+        <span />
+        <span />
+        <span />
+        <span />
       </div>
       <p className={styles.lead}>
         Bring your Steam libraries together, see who has played what, and tag games to decide what

@@ -3,7 +3,6 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { backendUrl } from './backend-url';
-import { type GameQuery, gamesPath } from './library';
 
 async function request(path: string): Promise<Response> {
   const cookieStore = await cookies();
@@ -35,6 +34,6 @@ export const getFamilies = cache(() => get<Family[]>('/families'));
 export const getFamily = cache((id: string) => get<Family>(`/families/${encodeURIComponent(id)}`));
 export const getMembers = (id: string) =>
   get<Member[]>(`/families/${encodeURIComponent(id)}/members`);
-export const getGames = (id: string, query: GameQuery) => get<GamePage>(gamesPath(id, query));
+export const getGames = (path: string) => get<GamePage>(path);
 export const getNews = (id: string) => get<NewsPage>(`/families/${encodeURIComponent(id)}/news`);
 export const getTags = (id: string) => get<Tag[]>(`/families/${encodeURIComponent(id)}/tags`);

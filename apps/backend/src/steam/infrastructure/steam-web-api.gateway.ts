@@ -7,10 +7,14 @@ import {
   SteamApiError,
   type SteamGame,
   SteamGateway,
+  type StoreDetails,
 } from '../application/steam-gateway.ts';
 
 const API_URL = 'https://api.steampowered.com';
 const ICON_URL = 'https://media.steampowered.com/steamcommunity/public/images/apps';
+const STORE_ASSET_URL = 'https://shared.fastly.steamstatic.com/store_item_assets';
+/** Steam's own placeholder, not a template of ours. */
+const FILENAME_PLACEHOLDER = '$' + '{FILENAME}';
 const PROFILES_PER_REQUEST = 100;
 
 const minutes = z.number().int().nonnegative();
@@ -45,6 +49,23 @@ const profilesSchema = z.object({
 
 const friendsSchema = z.object({
   friendslist: z.object({ friends: z.array(z.object({ steamid: z.string() })) }),
+});
+
+/** What the store calls demos and software. */
+const NOT_GAME_TYPES = new Set([1, 6]);
+const storeDetailsSchema = z.object({
+  response: z.object({
+    store_items: z.array(
+      z.object({
+        // Zero for games that left the store.
+        appid: z.number(),
+        type: z.number().optional(),
+        assets: z
+          .object({ asset_url_format: z.string().optional(), header: z.string().optional() })
+          .optional(),
+      }),
+    ),
+  }),
 });
 
 const reviewsSchema = z.object({
@@ -184,19 +205,29 @@ export class SteamWebApiGateway extends SteamGateway {
     };
   }
 
-  /** The store's API is public but undocumented. */
+  async getStoreDetails(appids: number[]): Promise<StoreDetails[]> {
+    const { response } = await this.requestStoreItems(
+      appids,
+      { include_assets: true },
+      storeDetailsSchema,
+    );
+    return response.store_items
+      .filter((item) => item.appid > 0)
+      .map(({ appid: id, type, assets }) => ({
+        appid: id,
+        coverUrl:
+          assets?.asset_url_format && assets.header
+            ? `${STORE_ASSET_URL}/${assets.asset_url_format.replace(FILENAME_PLACEHOLDER, assets.header)}`
+            : null,
+        isGame: type === undefined || !NOT_GAME_TYPES.has(type),
+      }));
+  }
+
   async getReviews(appids: number[]): Promise<GameReviews[]> {
-    const { response } = await this.request(
-      '/IStoreBrowseService/GetItems/v1/',
-      {
-        input_json: JSON.stringify({
-          ids: appids.map((id) => ({ appid: id })),
-          context: { language: 'english', country_code: 'US' },
-          data_request: { include_reviews: true },
-        }),
-      },
+    const { response } = await this.requestStoreItems(
+      appids,
+      { include_reviews: true },
       reviewsSchema,
-      INTERACTIVE_POLICY,
     );
     return response.store_items.flatMap(({ appid: id, reviews }) => {
       const summary = reviews?.summary_filtered;
@@ -208,6 +239,26 @@ export class SteamWebApiGateway extends SteamGateway {
         reviewCount: summary.review_count,
       };
     });
+  }
+
+  /** The store's API is public but undocumented. */
+  private requestStoreItems<T extends z.ZodType>(
+    appids: number[],
+    dataRequest: Record<string, boolean>,
+    schema: T,
+  ): Promise<z.infer<T>> {
+    return this.request(
+      '/IStoreBrowseService/GetItems/v1/',
+      {
+        input_json: JSON.stringify({
+          ids: appids.map((id) => ({ appid: id })),
+          context: { language: 'english', country_code: 'US' },
+          data_request: dataRequest,
+        }),
+      },
+      schema,
+      INTERACTIVE_POLICY,
+    );
   }
 
   private async request<T extends z.ZodType>(

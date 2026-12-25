@@ -32,6 +32,7 @@ describe('aggregation', () => {
       appid: 10,
       name: 'Game 10',
       iconUrl: null,
+      coverUrl: null,
       playtimeForever: 150,
       playtime2weeks: 5,
       playtimes: [
@@ -64,7 +65,6 @@ describe('aggregation', () => {
   test('sorts as requested and rejects unknown orders', async () => {
     const sorted = async (sort: string) => client.get(`${path}/library?sort=${sort}`);
     expect(appids((await sorted('recent_playtime_desc')).body)).toEqual([10, 30, 20]);
-    expect(appids((await sorted('playtime_asc')).body)).toEqual([20, 10, 30]);
     expect(appids((await sorted('name_asc')).body)).toEqual([10, 20, 30]);
     expect((await sorted('random')).status).toBe(400);
   });
@@ -107,7 +107,7 @@ describe('finding games', () => {
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    for (const sort of ['name_asc', 'playtime_desc', 'recent_playtime_desc', 'playtime_asc']) {
+    for (const sort of ['name_asc', 'playtime_desc', 'recent_playtime_desc']) {
       expect(appids(await find(`sort=${sort}`))).toEqual([3, 2, 1]);
     }
   });
@@ -126,19 +126,58 @@ describe('finding games', () => {
     expect(pages.map((page) => page.games.length)).toEqual([100, 100, 30, 0]);
     expect(new Set(pages.flatMap(appids)).size).toBe(230);
     for (const page of pages) {
-      expect(page).toMatchObject({ matchCount: 230, gameCount: 231, longestPlaytime: 90 });
+      expect(page).toMatchObject({ matchCount: 230, gameCount: 231 });
     }
     for (const offset of ['-1', '1.5', 'x']) {
       expect((await client.get(`${path}/library?offset=${offset}`)).status).toBe(400);
     }
   });
 
-  test('an empty library has no games and no playtime', async () => {
+  test('an empty library has no games', async () => {
     app.steam.owns(ALICE);
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0, longestPlaytime: 0 });
+    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0 });
+  });
+});
+
+describe('store details', () => {
+  test('add covers, and leave demos and tools out', async () => {
+    const coverUrl = 'https://example.com/10.jpg';
+    app.steam.storeDetails = new Map([
+      [10, { appid: 10, coverUrl, isGame: true }],
+      [20, { appid: 20, coverUrl: null, isGame: false }],
+    ]);
+    await app.query('UPDATE games SET store_checked_at = NULL');
+    await app.runDailyCollection();
+    const { body } = await client.get(`${path}/library?sort=name_asc`);
+    expect(body).toMatchObject({
+      games: [
+        { appid: 10, coverUrl },
+        { appid: 30, coverUrl: null },
+      ],
+      gameCount: 2,
+    });
+    expect((await client.get(`${path}/members`)).body[0].library.gameCount).toBe(1);
+  });
+
+  test('are asked for once a week, and again after a failure', async () => {
+    const details = (coverUrl: string) =>
+      new Map([10, 20, 30].map((appid) => [appid, { appid, coverUrl, isGame: true }]));
+    const cover = async () => (await client.get(`${path}/library/10`)).body.coverUrl;
+    await app.query('UPDATE games SET store_checked_at = now()');
+    app.steam.storeDetails = details('new');
+    await app.runDailyCollection();
+    expect(await cover()).toBeNull();
+
+    await app.query(`UPDATE games SET store_checked_at = now() - interval '8 days'`);
+    app.steam.storeDetails = null;
+    expect(await app.runDailyCollection()).toMatchObject({ errors: 0 });
+    expect(await cover()).toBeNull();
+    app.steam.storeDetails = details('new');
+    await app.runDailyCollection();
+    expect(await cover()).toBe('new');
   });
 });
 

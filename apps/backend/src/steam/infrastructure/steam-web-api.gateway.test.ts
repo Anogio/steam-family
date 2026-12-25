@@ -204,3 +204,30 @@ test('getReviews leaves out games that Steam has no reviews for', async () => {
     data_request: { include_reviews: true },
   });
 });
+
+test('getStoreDetails tells games from demos and tools, and builds cover addresses', async () => {
+  const assets = {
+    asset_url_format: 'steam/apps/10/$' + '{FILENAME}?t=1',
+    header: 'abc/header.jpg',
+  };
+  const { gateway } = gatewayAnswering(
+    json({
+      response: {
+        store_items: [
+          { appid: 10, type: 0, assets },
+          { appid: 20, type: 1, assets: {} },
+          { appid: 30, type: 6 },
+          { appid: 40, type: 14 },
+          { id: 50, appid: 0, success: 15 },
+        ],
+      },
+    }),
+  );
+  const base = 'https://shared.fastly.steamstatic.com/store_item_assets';
+  expect(await gateway.getStoreDetails([10, 20, 30, 40, 50])).toEqual([
+    { appid: 10, coverUrl: `${base}/steam/apps/10/abc/header.jpg?t=1`, isGame: true },
+    { appid: 20, coverUrl: null, isGame: false },
+    { appid: 30, coverUrl: null, isGame: false },
+    { appid: 40, coverUrl: null, isGame: true },
+  ]);
+});

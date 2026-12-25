@@ -1,23 +1,35 @@
-import { DEFAULT_GAME_QUERY } from '@/lib/library';
+import { gamesPath, parseLibraryState, toGameQuery } from '@/lib/library';
 import { getCurrentUser, getGames, getMembers, getTags } from '@/lib/server-api';
 import { LibraryView } from './library-view';
 
-export default async function LibraryPage({ params }: PageProps<'/families/[familyId]'>) {
+export default async function LibraryPage({
+  params,
+  searchParams,
+}: PageProps<'/families/[familyId]'>) {
   const { familyId } = await params;
-  const [user, members, firstPage, tags] = await Promise.all([
+  const [user, members, tags] = await Promise.all([
     getCurrentUser(),
     getMembers(familyId),
-    getGames(familyId, DEFAULT_GAME_QUERY),
     getTags(familyId),
   ]);
+  const state = parseLibraryState(toUrlSearchParams(await searchParams));
+  const path = gamesPath(familyId, toGameQuery(state, tags, members, user.steamAccountId));
   return (
     <LibraryView
       key={familyId}
       familyId={familyId}
       currentSteamAccountId={user.steamAccountId}
       members={members}
-      firstPage={firstPage}
+      first={{ path, page: await getGames(path) }}
       initialTags={tags}
     />
+  );
+}
+
+function toUrlSearchParams(values: Record<string, string | string[] | undefined>) {
+  return new URLSearchParams(
+    Object.entries(values).flatMap(([name, value]) =>
+      [value ?? []].flat().map((single): [string, string] => [name, single]),
+    ),
   );
 }

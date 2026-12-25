@@ -1,5 +1,6 @@
 import type { Tag } from '@steam-family/api-types';
 import ui from '@/components/ui.module.css';
+import { MAX_SEARCH_LENGTH } from '@/lib/library';
 import styles from './library.module.css';
 
 interface LibraryFiltersProps {
@@ -35,6 +36,7 @@ export function LibraryFilters({
         className={`${ui.input} ${styles.search}`}
         placeholder="Find a game"
         aria-label="Find a game"
+        maxLength={MAX_SEARCH_LENGTH}
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
       />

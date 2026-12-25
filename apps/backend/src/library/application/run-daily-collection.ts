@@ -3,6 +3,7 @@ import { SteamProfiles } from '../../steam/application/steam-profiles.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import { type CollectionReport, summarizeCollection } from '../domain/collection-report.ts';
 import { CollectLibraries } from './collect-libraries.ts';
+import { RefreshStoreDetails } from './refresh-store-details.ts';
 
 @Injectable()
 export class RunDailyCollection {
@@ -10,11 +11,14 @@ export class RunDailyCollection {
     private readonly accounts: SteamAccountsRepository,
     private readonly profiles: SteamProfiles,
     private readonly collectLibraries: CollectLibraries,
+    private readonly refreshStoreDetails: RefreshStoreDetails,
   ) {}
 
   async execute(): Promise<CollectionReport> {
     const steamAccountIds = await this.accounts.listIdsWithMembership();
     await this.profiles.refreshStale(steamAccountIds);
-    return summarizeCollection(await this.collectLibraries.execute(steamAccountIds));
+    const outcomes = await this.collectLibraries.execute(steamAccountIds);
+    await this.refreshStoreDetails.execute();
+    return summarizeCollection(outcomes);
   }
 }

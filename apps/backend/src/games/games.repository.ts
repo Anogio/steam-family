@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { DATABASE, type Database, type Transaction } from '../database/database.provider.ts';
 import { games } from '../database/schema/index.ts';
+import type { StoreDetails } from '../steam/application/steam-gateway.ts';
 
 export interface GameMetadata {
   appid: number;
@@ -21,6 +22,31 @@ export class GamesRepository {
       .from(games)
       .where(eq(games.appid, appid));
     return rows.length > 0;
+  }
+
+  async listWithStaleStoreDetails(staleBefore: Date): Promise<number[]> {
+    const rows = await this.db
+      .select({ appid: games.appid })
+      .from(games)
+      .where(or(isNull(games.storeCheckedAt), lt(games.storeCheckedAt, staleBefore)))
+      .orderBy(asc(games.appid));
+    return rows.map((row) => row.appid);
+  }
+
+  /** Games without details have left the store. They keep what was known about them. */
+  async saveStoreDetails(checkedAppids: number[], details: StoreDetails[]): Promise<void> {
+    const detailsByAppid = new Map(details.map((item) => [item.appid, item]));
+    const storeCheckedAt = new Date();
+    await this.db.transaction(async (tx) => {
+      // A consistent order prevents deadlocks with collections of the same games.
+      for (const appid of checkedAppids.toSorted((a, b) => a - b)) {
+        const found = detailsByAppid.get(appid);
+        await tx
+          .update(games)
+          .set({ storeCheckedAt, coverUrl: found?.coverUrl, isGame: found?.isGame })
+          .where(eq(games.appid, appid));
+      }
+    });
   }
 
   /** Keeps known metadata when Steam omits it, and leaves unchanged rows untouched. */

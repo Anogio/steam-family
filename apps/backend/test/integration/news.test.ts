@@ -58,7 +58,12 @@ test('groups the games that a member got on the same day', async () => {
           displayName: 'Player 801',
           avatarUrl: null,
         },
-        games: [31, 32, 33].map((appid) => ({ appid, name: `Game ${appid}`, iconUrl: null })),
+        games: [31, 32, 33].map((appid) => ({
+          appid,
+          name: `Game ${appid}`,
+          iconUrl: null,
+          coverUrl: null,
+        })),
       },
     ],
     itemCount: 1,

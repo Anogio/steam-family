@@ -5,6 +5,7 @@ import {
   SteamApiError,
   type SteamGame,
   SteamGateway,
+  type StoreDetails,
 } from '../../src/steam/application/steam-gateway.ts';
 
 type Library = LibraryResult | 'failing';
@@ -29,6 +30,8 @@ export class FakeSteam extends SteamGateway {
   profilesFail = false;
   /** Reviews by AppID, or `null` while Steam fails. */
   reviews: Map<number, GameReviews> | null = new Map();
+  /** Store details by AppID, or `null` while the store fails. */
+  storeDetails: Map<number, StoreDetails> | null = new Map();
   /** Every library request, in order. */
   readonly requestedLibraries: string[] = [];
   /** Runs while a library request is in flight. */
@@ -42,6 +45,7 @@ export class FakeSteam extends SteamGateway {
     this.unknownProfiles.clear();
     this.profilesFail = false;
     this.reviews = new Map();
+    this.storeDetails = new Map();
     this.requestedLibraries.length = 0;
     this.onLibraryRequest = async () => {};
   }
@@ -87,6 +91,11 @@ export class FakeSteam extends SteamGateway {
         avatarUrl: null,
         profileUrl: null,
       }));
+  }
+
+  async getStoreDetails(appids: number[]): Promise<StoreDetails[]> {
+    if (!this.storeDetails) throw new SteamApiError('Steam could not be reached');
+    return appids.flatMap((appid) => this.storeDetails?.get(appid) ?? []);
   }
 
   async getReviews(appids: number[]): Promise<GameReviews[]> {

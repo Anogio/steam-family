@@ -1,0 +1,174 @@
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.game {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem 0.85rem 0.5rem;
+}
+
+.name {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The cover belongs to the link, without a second link for screen readers and the keyboard. */
+.name a::after {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 460 / 215;
+  content: "";
+}
+
+/* Reviews arrive after the games. Their line is kept free so that cards don't move. */
+.reviews {
+  min-height: 1.35rem;
+  margin-top: -0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.35rem;
+}
+
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.players li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tags li {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--sunken);
+  font-size: 0.85rem;
+}
+
+.notes {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.notes li {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.noteText {
+  display: -webkit-box;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: pre-line;
+  cursor: pointer;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.noteText[aria-expanded="true"] {
+  -webkit-line-clamp: none;
+}
+
+.up,
+.down {
+  flex: none;
+  padding-top: 0.15rem;
+}
+
+.up {
+  color: var(--accent);
+}
+
+.down {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: auto;
+}
+
+.actions button {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.actions button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .games {
+    gap: 0.6rem;
+  }
+
+  .game {
+    --cover-width: 8.5rem;
+    display: grid;
+    grid-template-columns: var(--cover-width) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .body {
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem 0;
+  }
+
+  .name {
+    font-size: 1rem;
+  }
+
+  .name a::after {
+    right: auto;
+    width: var(--cover-width);
+  }
+
+  .reviews {
+    margin-top: -0.15rem;
+  }
+
+  .actions button {
+    min-height: 2.5rem;
+  }
+}

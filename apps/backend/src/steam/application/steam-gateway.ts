@@ -10,6 +10,13 @@ export interface SteamGame {
   playtime2weeks: number | null;
 }
 
+export interface StoreDetails {
+  appid: number;
+  coverUrl: string | null;
+  /** `false` for demos and tools. */
+  isGame: boolean;
+}
+
 /** `unavailable` means Steam answered but withheld the library, which is never an empty library. */
 export type LibraryResult =
   | {
@@ -35,6 +42,8 @@ export abstract class SteamGateway {
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getLibrary(steamId64: string): Promise<LibraryResult>;
-  /** Games without reviews are absent from the result. */
+  /** At most 100 games at once. Those that left the store are absent from the result. */
+  abstract getStoreDetails(appids: number[]): Promise<StoreDetails[]>;
+  /** At most 100 games at once. Games without reviews are absent from the result. */
   abstract getReviews(appids: number[]): Promise<GameReviews[]>;
 }

@@ -52,6 +52,8 @@ export interface GameSummary {
   /** Falls back to the AppID when Steam provides no name. */
   name: string;
   iconUrl: string | null;
+  /** A wide picture. */
+  coverUrl: string | null;
 }
 
 export interface Game extends GameSummary {
@@ -65,8 +67,7 @@ export interface Game extends GameSummary {
   addedAt: string | null;
 }
 
-export type SortOrder =
-  'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc' | 'added_desc';
+export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'name_asc' | 'added_desc';
 
 /** Up to 100 of the games that match a request, in the requested order. */
 export interface GamePage {
@@ -75,8 +76,6 @@ export interface GamePage {
   matchCount: number;
   /** Games in the whole library. */
   gameCount: number;
-  /** The most played game of the whole library, in minutes. */
-  longestPlaytime: number;
 }
 
 /** What Steam's users think of a game. */

@@ -1,19 +1,20 @@
 'use client';
 
-import type { Game, GamePage, Member, SortOrder, Tag } from '@steam-family/api-types';
+import type { Game, Member, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import {
-  type GameQuery,
+  canFilterUnplayed,
   gamesPath,
   isOwnershipUnknown,
-  isPlaytimeKnown,
   memberName,
+  toGameQuery,
 } from '@/lib/library';
-import { useDebounced } from '@/lib/use-debounced';
-import { useGames } from '@/lib/use-games';
+import { type FirstPage, useGames } from '@/lib/use-games';
+import { useLibraryUrl } from '@/lib/use-library-url';
+import { useSearchText } from '@/lib/use-search-text';
 import { EmptyLibrary } from './empty-library';
 import { GameGroup } from './game-group';
 import { GameResults } from './game-results';
@@ -24,15 +25,11 @@ import { LibraryMembers } from './library-members';
 import { NoteDialog } from './note-dialog';
 import { TagDialog } from './tag-dialog';
 
-const MEMBER_COLORS = 8;
-/** Long enough to not search on every keystroke. */
-const SEARCH_DELAY_MS = 250;
-
 interface LibraryViewProps {
   familyId: string;
   currentSteamAccountId: string;
   members: Member[];
-  firstPage: GamePage;
+  first: FirstPage;
   initialTags: Tag[];
 }
 
@@ -40,58 +37,37 @@ export function LibraryView({
   familyId,
   currentSteamAccountId,
   members,
-  firstPage,
+  first,
   initialTags,
 }: LibraryViewProps) {
   const [tags, setTags] = useState(initialTags);
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<SortOrder>('playtime_desc');
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [onlyUnplayed, setOnlyUnplayed] = useState(false);
-  const [onlyAnnotated, setOnlyAnnotated] = useState(false);
-  const [grouped, setGrouped] = useState(false);
+  const { state, update } = useLibraryUrl();
+  const [searchText, setSearchText] = useSearchText(state.search, (search) =>
+    update({ search }, 'replace'),
+  );
   const [taggedGame, setTaggedGame] = useState<Game | null>(null);
   const [annotatedGame, setAnnotatedGame] = useState<Game | null>(null);
   /** Increases when tags or notes change, so that lists follow. */
   const [revision, setRevision] = useState(0);
 
-  const canFilterUnplayed = members.some(
-    (member) => member.steamAccountId === currentSteamAccountId && isPlaytimeKnown(member),
-  );
-  const query: GameQuery = {
-    search: useDebounced(search.trim(), SEARCH_DELAY_MS),
-    tagIds: selectedTagIds,
-    unplayedByMe: onlyUnplayed && canFilterUnplayed,
-    annotated: onlyAnnotated,
-    sort,
-  };
-  const results = useGames(gamesPath(familyId, query), revision, firstPage);
-  const { gameCount, matchCount, longestPlaytime } = results.page ?? firstPage;
+  const query = toGameQuery(state, tags, members, currentSteamAccountId);
+  const results = useGames(gamesPath(familyId, query), revision, first);
+  const { gameCount, matchCount } = results.page ?? first.page;
   const isFiltered =
-    search.trim() !== '' || selectedTagIds.length > 0 || query.unplayedByMe || onlyAnnotated;
-  const colors = useMemo(
-    () =>
-      new Map(
-        members.map((member, index) => [
-          member.steamAccountId,
-          `var(--member-${index % MEMBER_COLORS})`,
-        ]),
-      ),
-    [members],
-  );
+    query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.annotated;
+  const grouped = state.groupedByTag && tags.length > 0;
   const unknownMembers = members.filter(isOwnershipUnknown);
 
   function toggleTag(tagId: string) {
-    setSelectedTagIds((current) =>
-      current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
-    );
+    const { tagIds } = query;
+    update({
+      tagIds: tagIds.includes(tagId) ? tagIds.filter((id) => id !== tagId) : [...tagIds, tagId],
+    });
   }
 
   function clearFilters() {
-    setSearch('');
-    setSelectedTagIds([]);
-    setOnlyUnplayed(false);
-    setOnlyAnnotated(false);
+    setSearchText('');
+    update({ search: '', tagIds: [], unplayedByMe: false, annotated: false });
   }
 
   function reloadGames() {
@@ -117,11 +93,9 @@ export function LibraryView({
     await setAssigned(appid, tag.id, true);
   }
 
-  const rowContext = {
+  const cardContext = {
     tags,
     members,
-    colors,
-    longestPlaytime,
     currentSteamAccountId,
     onEditTags: setTaggedGame,
     onEditNote: setAnnotatedGame,
@@ -130,7 +104,7 @@ export function LibraryView({
     ...tags.map((tag) => ({
       key: tag.id,
       title: tag.name,
-      query: { ...query, tagIds: [...new Set([...selectedTagIds, tag.id])] },
+      query: { ...query, tagIds: [...new Set([...query.tagIds, tag.id])] },
     })),
     { key: 'untagged', title: 'Untagged', query: { ...query, untagged: true } },
   ];
@@ -138,7 +112,7 @@ export function LibraryView({
   return (
     <div className={styles.library}>
       <h1 className={ui.visuallyHidden}>Library</h1>
-      <LibraryMembers members={members} colors={colors} />
+      <LibraryMembers members={members} />
 
       {unknownMembers.length > 0 && gameCount > 0 && (
         <p className={styles.notice}>
@@ -154,15 +128,15 @@ export function LibraryView({
         <>
           <LibraryFilters
             tags={tags}
-            search={search}
-            onSearchChange={setSearch}
-            selectedTagIds={selectedTagIds}
+            search={searchText}
+            onSearchChange={setSearchText}
+            selectedTagIds={query.tagIds}
             onToggleTag={toggleTag}
             onlyUnplayed={query.unplayedByMe}
-            canFilterUnplayed={canFilterUnplayed}
-            onOnlyUnplayedChange={setOnlyUnplayed}
-            onlyAnnotated={onlyAnnotated}
-            onOnlyAnnotatedChange={setOnlyAnnotated}
+            canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
+            onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
+            onlyAnnotated={query.annotated}
+            onOnlyAnnotatedChange={(annotated) => update({ annotated })}
           />
           <LibraryDisplay
             matchCount={matchCount}
@@ -171,9 +145,9 @@ export function LibraryView({
             onClearFilters={clearFilters}
             canGroup={tags.length > 0}
             grouped={grouped}
-            onGroupedChange={setGrouped}
-            sort={sort}
-            onSortChange={setSort}
+            onGroupedChange={(groupedByTag) => update({ groupedByTag })}
+            sort={query.sort}
+            onSortChange={(sort) => update({ sort })}
           />
 
           {grouped ? (
@@ -183,11 +157,11 @@ export function LibraryView({
                 title={group.title}
                 path={gamesPath(familyId, group.query)}
                 revision={revision}
-                rowContext={rowContext}
+                cardContext={cardContext}
               />
             ))
           ) : (
-            <GameResults results={results} rowContext={rowContext} />
+            <GameResults results={results} cardContext={cardContext} />
           )}
           {matchCount === 0 && !results.isOutdated && (
             <p>No games match. Try another name or fewer filters.</p>

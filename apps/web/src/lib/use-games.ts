@@ -5,6 +5,12 @@ import { callApi, errorMessage } from './client-api';
 /** Decided by the API. */
 const PAGE_SIZE = 100;
 
+/** What the server loaded, which is not used if `path` asks for something else. */
+export interface FirstPage {
+  path: string;
+  page: GamePage;
+}
+
 interface LoadedGames extends GamePage {
   path: string;
   revision: number;
@@ -14,9 +20,9 @@ interface LoadedGames extends GamePage {
  * Loads games page by page. The previous games stay available while a new `path` loads. A new
  * `revision` loads the same games again, as many as are shown.
  */
-export function useGames(path: string, revision: number, firstPage?: GamePage) {
+export function useGames(path: string, revision: number, first?: FirstPage) {
   const [loaded, setLoaded] = useState<LoadedGames | null>(
-    firstPage ? { ...firstPage, path, revision } : null,
+    first ? { ...first.page, path: first.path, revision } : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
