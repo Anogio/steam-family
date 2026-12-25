@@ -2,13 +2,14 @@
 
 import type { Game, Member, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import {
   canFilterUnplayed,
   gamesPath,
   isOwnershipUnknown,
+  MAX_SEARCH_LENGTH,
   memberName,
   toGameQuery,
 } from '@/lib/library';
@@ -19,6 +20,7 @@ import { EmptyLibrary } from './empty-library';
 import { GameGroup } from './game-group';
 import { GameResults } from './game-results';
 import styles from './library.module.css';
+import { LibraryBar } from './library-bar';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
 import { NoteDialog } from './note-dialog';
@@ -67,7 +69,16 @@ export function LibraryView({
       ),
     [members],
   );
+  const content = useRef<HTMLDivElement>(null);
   const unknownMembers = members.filter(isOwnershipUnknown);
+
+  function search(text: string) {
+    setSearchText(text);
+    // The search field stays in reach far down the list, but its results start at the top.
+    if (content.current && content.current.getBoundingClientRect().top < 0) {
+      content.current.scrollIntoView();
+    }
+  }
 
   function toggleTag(tagId: string) {
     const { tagIds } = query;
@@ -122,85 +133,98 @@ export function LibraryView({
   ];
 
   return (
-    <div className={styles.library}>
-      <h1 className={ui.visuallyHidden}>Library</h1>
+    <>
+      <LibraryBar familyId={familyId} current="games">
+        {gameCount > 0 && (
+          <input
+            type="search"
+            className={`${ui.input} ${styles.search}`}
+            placeholder="Find a game"
+            aria-label="Find a game"
+            maxLength={MAX_SEARCH_LENGTH}
+            value={searchText}
+            onChange={(event) => search(event.target.value)}
+          />
+        )}
+      </LibraryBar>
+      <div ref={content} className={styles.library}>
+        <h1 className={ui.visuallyHidden}>Library</h1>
 
-      {unknownMembers.length > 0 && gameCount > 0 && (
-        <p className={styles.notice}>
-          Games owned only by {listNames(unknownMembers)} are missing here, because we could not
-          read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
-          <Link href={`/families/${familyId}/members`}>See members</Link>
-        </p>
-      )}
+        {unknownMembers.length > 0 && gameCount > 0 && (
+          <p className={styles.notice}>
+            Games owned only by {listNames(unknownMembers)} are missing here, because we could not
+            read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
+            <Link href={`/families/${familyId}/members`}>See members</Link>
+          </p>
+        )}
 
-      {gameCount === 0 ? (
-        <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
-      ) : (
-        <>
-          <LibraryFilters
+        {gameCount === 0 ? (
+          <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
+        ) : (
+          <>
+            <LibraryFilters
+              tags={tags}
+              selectedTagIds={query.tagIds}
+              onToggleTag={toggleTag}
+              onlyUnplayed={query.unplayedByMe}
+              canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
+              onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
+              onlyAnnotated={query.annotated}
+              onOnlyAnnotatedChange={(annotated) => update({ annotated })}
+            />
+            <LibraryDisplay
+              matchCount={matchCount}
+              gameCount={gameCount}
+              isFiltered={isFiltered}
+              onClearFilters={clearFilters}
+              canGroup={tags.length > 0}
+              grouped={grouped}
+              onGroupedChange={(groupedByTag) => update({ groupedByTag })}
+              sort={query.sort}
+              onSortChange={(sort) => update({ sort })}
+            />
+
+            {grouped ? (
+              groups.map((group) => (
+                <GameGroup
+                  key={group.key}
+                  title={group.title}
+                  path={gamesPath(familyId, group.query)}
+                  revision={revision}
+                  cardContext={cardContext}
+                />
+              ))
+            ) : (
+              <GameResults results={results} cardContext={cardContext} />
+            )}
+            {matchCount === 0 && !results.isOutdated && (
+              <p>No games match. Try another name or fewer filters.</p>
+            )}
+          </>
+        )}
+
+        {taggedGame && (
+          <TagDialog
+            game={taggedGame}
             tags={tags}
-            search={searchText}
-            onSearchChange={setSearchText}
-            selectedTagIds={query.tagIds}
-            onToggleTag={toggleTag}
-            onlyUnplayed={query.unplayedByMe}
-            canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
-            onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
-            onlyAnnotated={query.annotated}
-            onOnlyAnnotatedChange={(annotated) => update({ annotated })}
+            onToggle={(tagId, assigned) => setAssigned(taggedGame.appid, tagId, assigned)}
+            onCreate={(name) => createTag(taggedGame.appid, name)}
+            onClose={() => setTaggedGame(null)}
           />
-          <LibraryDisplay
-            matchCount={matchCount}
-            gameCount={gameCount}
-            isFiltered={isFiltered}
-            onClearFilters={clearFilters}
-            canGroup={tags.length > 0}
-            grouped={grouped}
-            onGroupedChange={(groupedByTag) => update({ groupedByTag })}
-            sort={query.sort}
-            onSortChange={(sort) => update({ sort })}
+        )}
+        {annotatedGame && (
+          <NoteDialog
+            familyId={familyId}
+            game={annotatedGame}
+            note={annotatedGame.notes.find(
+              (note) => note.author.steamAccountId === currentSteamAccountId,
+            )}
+            onChange={reloadGames}
+            onClose={() => setAnnotatedGame(null)}
           />
-
-          {grouped ? (
-            groups.map((group) => (
-              <GameGroup
-                key={group.key}
-                title={group.title}
-                path={gamesPath(familyId, group.query)}
-                revision={revision}
-                cardContext={cardContext}
-              />
-            ))
-          ) : (
-            <GameResults results={results} cardContext={cardContext} />
-          )}
-          {matchCount === 0 && !results.isOutdated && (
-            <p>No games match. Try another name or fewer filters.</p>
-          )}
-        </>
-      )}
-
-      {taggedGame && (
-        <TagDialog
-          game={taggedGame}
-          tags={tags}
-          onToggle={(tagId, assigned) => setAssigned(taggedGame.appid, tagId, assigned)}
-          onCreate={(name) => createTag(taggedGame.appid, name)}
-          onClose={() => setTaggedGame(null)}
-        />
-      )}
-      {annotatedGame && (
-        <NoteDialog
-          familyId={familyId}
-          game={annotatedGame}
-          note={annotatedGame.notes.find(
-            (note) => note.author.steamAccountId === currentSteamAccountId,
-          )}
-          onChange={reloadGames}
-          onClose={() => setAnnotatedGame(null)}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
 

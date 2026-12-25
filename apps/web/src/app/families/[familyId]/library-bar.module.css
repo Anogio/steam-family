@@ -1,7 +1,23 @@
+/* Keeps what gets the focus, or is scrolled to, clear of the bar. */
+html:has(.bar) {
+  scroll-padding-top: 4.5rem;
+}
+
+.bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: -0.6rem 0 0.9rem;
+  padding: 0.6rem 0;
+  background: var(--page);
+}
+
 .switch {
-  display: inline-flex;
+  display: flex;
   gap: 0.25rem;
-  margin-bottom: 1.5rem;
   padding: 0.25rem;
   border-radius: calc(var(--radius) + 0.25rem);
   background: var(--sunken);
@@ -30,9 +46,18 @@
 }
 
 @media (max-width: 40rem) {
-  .switch {
-    display: flex;
-    margin-bottom: 1rem;
+  /* Only the switch sticks, to leave room for games. */
+  .bar {
+    display: contents;
+  }
+
+  .views {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: -0.5rem -1.25rem 0.5rem;
+    padding: 0.5rem 1.25rem;
+    background: var(--page);
   }
 
   .switch a {

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import ui from '@/components/ui.module.css';
 import { getNews } from '@/lib/server-api';
-import { LibrarySwitch } from '../library-switch';
+import { LibraryBar } from '../library-bar';
 import { NewsFeed } from './news-feed';
 
 export const metadata: Metadata = { title: 'New' };
@@ -11,7 +11,7 @@ export default async function NewPage({ params }: PageProps<'/families/[familyId
   const firstPage = await getNews(familyId);
   return (
     <>
-      <LibrarySwitch familyId={familyId} current="new" />
+      <LibraryBar familyId={familyId} current="new" />
       <div className={ui.page}>
         <section className={ui.section}>
           <h1 className={ui.visuallyHidden}>New in the family</h1>

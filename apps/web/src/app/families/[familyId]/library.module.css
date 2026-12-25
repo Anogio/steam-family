@@ -10,12 +10,6 @@
   background: var(--sunken);
 }
 
-.filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
 .search {
   width: 100%;
   max-width: 24rem;
@@ -248,6 +242,10 @@
 }
 
 @media (max-width: 40rem) {
+  .search {
+    margin-bottom: 1rem;
+  }
+
   .grades {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }

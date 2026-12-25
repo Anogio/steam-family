@@ -1,6 +1,5 @@
 import { gamesPath, parseLibraryState, toGameQuery } from '@/lib/library';
 import { getCurrentUser, getGames, getMembers, getTags } from '@/lib/server-api';
-import { LibrarySwitch } from './library-switch';
 import { LibraryView } from './library-view';
 
 export default async function LibraryPage({
@@ -16,17 +15,14 @@ export default async function LibraryPage({
   const state = parseLibraryState(toUrlSearchParams(await searchParams));
   const path = gamesPath(familyId, toGameQuery(state, tags, members, user.steamAccountId));
   return (
-    <>
-      <LibrarySwitch familyId={familyId} current="games" />
-      <LibraryView
-        key={familyId}
-        familyId={familyId}
-        currentSteamAccountId={user.steamAccountId}
-        members={members}
-        first={{ path, page: await getGames(path) }}
-        initialTags={tags}
-      />
-    </>
+    <LibraryView
+      key={familyId}
+      familyId={familyId}
+      currentSteamAccountId={user.steamAccountId}
+      members={members}
+      first={{ path, page: await getGames(path) }}
+      initialTags={tags}
+    />
   );
 }
 
