@@ -2,9 +2,10 @@
 
 import type { CurrentUser, Family, SteamProfile } from '@steam-family/api-types';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { AccountPicker } from '@/components/account-picker';
 import { Avatar } from '@/components/avatar';
+import { FieldError } from '@/components/field-error';
 import { PrivateLibraryNotice } from '@/components/private-library-notice';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
@@ -21,13 +22,18 @@ interface PickedAccount {
 export function CreateFamilyForm({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const [name, setName] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<PickedAccount[]>([]);
   const { pending, error, run } = useAction();
   const recheck = useAction();
   const id = useId();
+  const lacksName = name.trim() === '';
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    setSubmitted(true);
+    if (lacksName) return nameInput.current?.focus();
     void run(async () => {
       const steamId64s = picked.map(({ profile }) => profile.steamId64);
       const family = await callApi<Family>('POST', '/families', { name, steamId64s });
@@ -66,12 +72,13 @@ export function CreateFamilyForm({ user }: { user: CurrentUser }) {
     .map(({ profile }) => profile);
 
   return (
-    <form onSubmit={submit} className={styles.form}>
+    <form onSubmit={submit} noValidate className={styles.form}>
       <div className={ui.field}>
         <label htmlFor={id} className={ui.label}>
           Family name
         </label>
         <input
+          ref={nameInput}
           id={id}
           className={ui.input}
           value={name}
@@ -79,7 +86,10 @@ export function CreateFamilyForm({ user }: { user: CurrentUser }) {
           maxLength={60}
           autoComplete="off"
           required
+          aria-invalid={submitted && lacksName}
+          aria-describedby={`${id}-name-error`}
         />
+        <FieldError id={`${id}-name-error`}>{submitted && lacksName && 'Enter a name'}</FieldError>
       </div>
 
       <section className={ui.section} aria-labelledby={`${id}-people`}>

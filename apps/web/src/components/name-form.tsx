@@ -1,7 +1,8 @@
 'use client';
 
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
+import { FieldError } from './field-error';
 import styles from './ui.module.css';
 
 interface NameFormProps {
@@ -19,19 +20,26 @@ interface NameFormProps {
 
 export function NameForm({ initialValue = '', ...props }: NameFormProps) {
   const [value, setValue] = useState(initialValue);
+  const [submitted, setSubmitted] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const { pending, error, run } = useAction();
   const id = useId();
+  const isEmpty = value.trim() === '';
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    setSubmitted(true);
+    if (isEmpty) return input.current?.focus();
     void run(async () => {
       await props.onSubmit(value);
-      if (props.clearOnSuccess) setValue('');
+      if (!props.clearOnSuccess) return;
+      setValue('');
+      setSubmitted(false);
     });
   }
 
   return (
-    <form onSubmit={submit} className={styles.field}>
+    <form onSubmit={submit} noValidate className={styles.field}>
       {!props.hideLabel && (
         <label htmlFor={id} className={styles.label}>
           {props.label}
@@ -39,6 +47,7 @@ export function NameForm({ initialValue = '', ...props }: NameFormProps) {
       )}
       <div className={styles.row}>
         <input
+          ref={input}
           id={id}
           className={styles.input}
           value={value}
@@ -50,16 +59,14 @@ export function NameForm({ initialValue = '', ...props }: NameFormProps) {
           autoFocus={props.autoFocus}
           autoComplete="off"
           required
+          aria-invalid={submitted && isEmpty}
+          aria-describedby={`${id}-error`}
         />
         <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={pending}>
           {pending ? props.pendingLabel : props.submitLabel}
         </button>
       </div>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`}>{submitted && isEmpty ? 'Enter a name' : error}</FieldError>
     </form>
   );
 }

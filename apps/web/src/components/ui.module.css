@@ -50,6 +50,10 @@
   background: var(--surface);
 }
 
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .input::placeholder {
   color: var(--ink-soft);
 }
@@ -70,6 +74,11 @@
 
 .error {
   color: var(--danger);
+}
+
+/* Announced only if it is in the page before its text is. */
+.error:empty {
+  display: none;
 }
 
 .row {
