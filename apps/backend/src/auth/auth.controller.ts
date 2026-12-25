@@ -16,7 +16,7 @@ import { describeError } from '../shared/errors.ts';
 import { UsersRepository, type UserWithProfile } from '../users/users.repository.ts';
 import { CurrentUser, Public } from './auth.guard.ts';
 import { AuthService } from './auth.service.ts';
-import { cookieName, cookieOptions, LOGIN_STATE_COOKIE, SESSION_COOKIE } from './cookies.ts';
+import { type Cookie, loginStateCookie, sessionCookie } from './cookies.ts';
 import { type AuthenticatedUser, SessionsRepository } from './sessions.repository.ts';
 import { OpenIdError, SteamOpenId } from './steam-openid.ts';
 
@@ -25,8 +25,8 @@ const LOGIN_STATE_LIFETIME_MS = 10 * 60 * 1000;
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
-  private readonly sessionCookie: string;
-  private readonly stateCookie: string;
+  private readonly sessionCookie: Cookie;
+  private readonly stateCookie: Cookie;
 
   constructor(
     private readonly openId: SteamOpenId,
@@ -34,18 +34,18 @@ export class AuthController {
     private readonly sessions: SessionsRepository,
     private readonly users: UsersRepository,
     private readonly config: HttpConfig,
-    private readonly coreConfig: CoreConfig,
+    coreConfig: CoreConfig,
   ) {
-    this.sessionCookie = cookieName(SESSION_COOKIE, coreConfig.isProduction);
-    this.stateCookie = cookieName(LOGIN_STATE_COOKIE, coreConfig.isProduction);
+    this.sessionCookie = sessionCookie(coreConfig, config);
+    this.stateCookie = loginStateCookie(coreConfig);
   }
 
   @Public()
   @Get('steam')
   startLogin(@Res() response: Response): void {
     const state = randomBytes(16).toString('base64url');
-    response.cookie(this.stateCookie, state, {
-      ...cookieOptions(this.coreConfig.isProduction),
+    response.cookie(this.stateCookie.name, state, {
+      ...this.stateCookie.options,
       maxAge: LOGIN_STATE_LIFETIME_MS,
     });
     response.redirect(this.openId.buildLoginUrl(this.returnTo(state), this.config.openIdRealm));
@@ -54,9 +54,8 @@ export class AuthController {
   @Public()
   @Get('steam/callback')
   async finishLogin(@Req() request: Request, @Res() response: Response): Promise<void> {
-    const options = cookieOptions(this.coreConfig.isProduction);
-    const state: unknown = request.cookies[this.stateCookie];
-    response.clearCookie(this.stateCookie, options);
+    const state: unknown = request.cookies[this.stateCookie.name];
+    response.clearCookie(this.stateCookie.name, this.stateCookie.options);
     const query = new URL(request.originalUrl, 'http://localhost').searchParams;
 
     if (query.get('openid.mode') === 'cancel') {
@@ -71,8 +70,8 @@ export class AuthController {
       }
       const steamId64 = await this.openId.verify(query, this.returnTo(state));
       const session = await this.auth.logIn(steamId64);
-      response.cookie(this.sessionCookie, session.token, {
-        ...options,
+      response.cookie(this.sessionCookie.name, session.token, {
+        ...this.sessionCookie.options,
         expires: session.expiresAt,
       });
       response.redirect(this.frontendUrl('/'));
@@ -89,9 +88,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const token: unknown = request.cookies[this.sessionCookie];
+    const token: unknown = request.cookies[this.sessionCookie.name];
     if (typeof token === 'string') await this.sessions.revoke(token);
-    response.clearCookie(this.sessionCookie, cookieOptions(this.coreConfig.isProduction));
+    response.clearCookie(this.sessionCookie.name, this.sessionCookie.options);
   }
 
   @Get('me')

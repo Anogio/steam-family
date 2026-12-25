@@ -6,20 +6,24 @@ Steam Families feature.
 
 ## Structure
 
-| Path                  | Content                                                                  |
-| --------------------- | ------------------------------------------------------------------------ |
-| `apps/web`            | Next.js frontend. It renders pages and forwards `/api/*` to the backend. |
-| `apps/backend`        | NestJS API, the daily collection worker and the database migrations.     |
-| `.railway/railway.ts` | The Railway project: services, variables, cron schedule.                 |
-
-The browser only talks to the frontend's origin. The backend has no public address, so the session
-cookie is first-party and CORS stays disabled.
+| Path                  | Content                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| `apps/web`            | Next.js frontend. It renders pages.                                  |
+| `apps/backend`        | NestJS API, the daily collection worker and the database migrations. |
+| `.railway/railway.ts` | The Railway project: services, variables, cron schedule.             |
 
 ```text
-Browser ── Web (Next.js) ── /api/* ── Backend (NestJS) ── PostgreSQL
-                                          │                   │
-                                          └── Steam ── Worker (daily cron)
+Browser ──┬── Web (Next.js) ──┐
+          │                   │ private network
+          └───────────── Backend (NestJS) ── PostgreSQL
+                              │                  │
+                            Steam ──── Worker (daily cron)
 ```
+
+Browsers load pages from the frontend and send every action straight to the API. The API must run on
+a subdomain of the frontend's host: the session cookie covers that host and its subdomains, because
+the frontend's server also needs it to render pages. The API accepts browser requests from the
+frontend's origin only.
 
 ## Local development
 

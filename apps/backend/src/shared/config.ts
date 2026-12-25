@@ -6,13 +6,19 @@ const coreSchema = z.object({
   STEAM_API_KEY: z.string().min(1),
 });
 
-const httpSchema = z.object({
-  PORT: z.coerce.number().int().positive().default(3001),
-  FRONTEND_URL: z.url(),
-  STEAM_OPENID_RETURN_URL: z.url(),
-  STEAM_OPENID_REALM: z.url(),
-  SESSION_SECRET: z.string().min(32),
-});
+const httpSchema = z
+  .object({
+    PORT: z.coerce.number().int().positive().default(3001),
+    FRONTEND_URL: z.url(),
+    STEAM_OPENID_RETURN_URL: z.url(),
+    STEAM_OPENID_REALM: z.url(),
+    SESSION_SECRET: z.string().min(32),
+  })
+  .refine((env) => isSameOrSubdomain(env.STEAM_OPENID_RETURN_URL, env.FRONTEND_URL), {
+    // Browsers would otherwise drop the session cookie, and every login would silently fail.
+    path: ['STEAM_OPENID_RETURN_URL'],
+    params: { reason: 'must be on the host of FRONTEND_URL or on one of its subdomains' },
+  });
 
 /** Needed by every process, including the worker. */
 export class CoreConfig {
@@ -54,11 +60,20 @@ export class HttpConfig {
   }
 }
 
+function isSameOrSubdomain(url: string, parentUrl: string): boolean {
+  const { hostname } = new URL(url);
+  const parent = new URL(parentUrl).hostname;
+  return hostname === parent || hostname.endsWith(`.${parent}`);
+}
+
 function parseEnv<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv): z.infer<T> {
   const result = schema.safeParse(env);
   if (!result.success) {
     // Report names and reasons only: values may be secrets.
-    const problems = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.code}`);
+    const problems = result.error.issues.map((issue) => {
+      const reason = issue.code === 'custom' ? issue.params?.reason : issue.code;
+      return `${issue.path.join('.')}: ${reason}`;
+    });
     throw new Error(`Invalid environment configuration: ${problems.join(', ')}`);
   }
   return result.data;

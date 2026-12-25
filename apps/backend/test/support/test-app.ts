@@ -17,6 +17,7 @@ import { asAdmin, databaseUrl } from './databases.ts';
 import { FakeSteam } from './fake-steam.ts';
 
 export const ORIGIN = 'http://localhost:3000';
+export const API_ORIGIN = 'http://localhost:3001';
 
 export const ALICE = '76561197960265801';
 export const BOB = '76561197960265802';
@@ -80,8 +81,8 @@ export class TestApp {
       STEAM_API_KEY: 'unused-in-tests',
       SESSION_SECRET: 'test-session-secret-of-at-least-32-characters',
       FRONTEND_URL: ORIGIN,
-      STEAM_OPENID_REALM: ORIGIN,
-      STEAM_OPENID_RETURN_URL: `${ORIGIN}/api/auth/steam/callback`,
+      STEAM_OPENID_REALM: API_ORIGIN,
+      STEAM_OPENID_RETURN_URL: `${API_ORIGIN}/auth/steam/callback`,
     });
     const steam = new FakeSteam();
     const module = await Test.createTestingModule({ imports: [AppModule, CollectionModule] })

@@ -50,10 +50,7 @@ interface RequestPolicy {
   retryDelaysMs: number[];
 }
 
-/**
- * Worst cases add up to about 26 seconds, which keeps "add a member" (one profile request, then
- * one library request) under the 30-second limit of the frontend's proxy.
- */
+/** Someone waits for profiles, for 6.5 seconds at worst. Libraries are collected in the background. */
 const PROFILE_POLICY: RequestPolicy = { timeoutMs: 3_000, retryDelaysMs: [500] };
 const LIBRARY_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500, 1_000] };
 

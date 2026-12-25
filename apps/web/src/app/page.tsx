@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import ui from '@/components/ui.module.css';
+import { apiUrl } from '@/lib/api-url';
 import { findCurrentUser, getFamilies } from '@/lib/server-api';
 import styles from './page.module.css';
 
@@ -36,7 +37,7 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
         </p>
       )}
       {/* A plain link: this leaves the app for Steam's own sign-in page. */}
-      <a href="/api/auth/steam" className={`${ui.button} ${ui.primary}`}>
+      <a href={apiUrl('/auth/steam')} className={`${ui.button} ${ui.primary}`}>
         Sign in with Steam
       </a>
       <p className={ui.hint}>Steam only tells us who you are. We never see your password.</p>

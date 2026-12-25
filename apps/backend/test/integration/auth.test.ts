@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { SteamOpenId } from '../../src/auth/steam-openid.ts';
-import { ALICE, ORIGIN, TestApp } from '../support/test-app.ts';
+import { ALICE, API_ORIGIN, ORIGIN, TestApp } from '../support/test-app.ts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -30,8 +30,8 @@ function finishLogin(returnTo: string, cookie: string, extra = '') {
 test('sends the browser to Steam with this application as the return address', async () => {
   const { location, returnTo } = await startLogin();
   expect(location.origin + location.pathname).toBe('https://steamcommunity.com/openid/login');
-  expect(location.searchParams.get('openid.realm')).toBe(ORIGIN);
-  expect(returnTo).toMatch(/^http:\/\/localhost:3000\/api\/auth\/steam\/callback\?state=.{22}$/);
+  expect(location.searchParams.get('openid.realm')).toBe(API_ORIGIN);
+  expect(returnTo).toMatch(/^http:\/\/localhost:3001\/auth\/steam\/callback\?state=.{22}$/);
 });
 
 test('a confirmed login opens a session that logout revokes', async () => {
@@ -93,4 +93,18 @@ test('an expired session is refused', async () => {
   expect((await client.get('/auth/me')).status).toBe(200);
   await app.query("UPDATE sessions SET expires_at = now() - interval '1 second'");
   expect((await client.get('/auth/me')).status).toBe(401);
+});
+
+test('only the frontend may call the API from a browser with credentials', async () => {
+  const preflight = await fetch(`${app.url}/families`, {
+    method: 'OPTIONS',
+    headers: { origin: ORIGIN, 'access-control-request-method': 'PATCH' },
+  });
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get('access-control-allow-credentials')).toBe('true');
+  expect(preflight.headers.get('access-control-allow-methods')).toContain('PATCH');
+
+  // The allowed origin never follows the caller, so browsers hide the answer from other sites.
+  const foreign = await fetch(`${app.url}/health`, { headers: { origin: 'https://evil.example' } });
+  expect(foreign.headers.get('access-control-allow-origin')).toBe(ORIGIN);
 });

@@ -10,8 +10,9 @@ const backendImage = {
   watchPatterns: ['apps/backend/**', ...sharedPaths],
 };
 
-// Railway assigns the domain, so the browser-facing origin is a reference and not a literal.
-const webOrigin = 'https://${{web.RAILWAY_PUBLIC_DOMAIN}}';
+// The API must stay a subdomain of the frontend, so that both receive the session cookie.
+const webDomain = 'steam-family.anog.fr';
+const apiDomain = `api.${webDomain}`;
 
 export default defineRailway(() => {
   const db = postgres('Postgres');
@@ -24,15 +25,16 @@ export default defineRailway(() => {
     start: 'node dist/main.js',
     healthcheck: '/health',
     healthcheckTimeout: 60,
+    domains: [{ domain: apiDomain, port: 3001 }],
     env: {
       NODE_ENV: 'production',
       PORT: '3001',
       DATABASE_URL: db.env.DATABASE_URL,
       STEAM_API_KEY: preserve(),
       SESSION_SECRET: { generator: '${{secret(64)}}', isSealed: true },
-      FRONTEND_URL: webOrigin,
-      STEAM_OPENID_REALM: webOrigin,
-      STEAM_OPENID_RETURN_URL: `${webOrigin}/api/auth/steam/callback`,
+      FRONTEND_URL: `https://${webDomain}`,
+      STEAM_OPENID_REALM: `https://${apiDomain}`,
+      STEAM_OPENID_RETURN_URL: `https://${apiDomain}/auth/steam/callback`,
     },
   });
 
@@ -58,9 +60,11 @@ export default defineRailway(() => {
     },
     healthcheck: '/',
     healthcheckTimeout: 60,
+    domains: [{ domain: webDomain, port: 3000 }],
     env: {
       NODE_ENV: 'production',
       PORT: '3000',
+      NEXT_PUBLIC_API_URL: `https://${apiDomain}`,
       BACKEND_URL: 'http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:3001',
     },
   });

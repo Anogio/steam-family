@@ -1,7 +1,8 @@
 # Handover notes
 
-State on 2026-12-24. The application is deployed and running at
-<https://web-production-d28b343d.up.railway.app>.
+State on 2026-12-25. The application is deployed at
+<https://steam-family.anog.fr>. Its DNS records are described in
+[deployment.md](deployment.md#domains).
 
 ## Needed from you
 
@@ -16,7 +17,7 @@ State on 2026-12-24. The application is deployed and running at
 
 | What                                                               | Where                                   |
 | ------------------------------------------------------------------ | --------------------------------------- |
-| 114 automated tests, including the specification's 20 scenarios    | Locally and in CI                       |
+| Automated tests, including the specification's 20 scenarios        | Locally and in CI                       |
 | All pages and actions, with real Steam libraries                   | Locally, with a session created by hand |
 | Real container images                                              | Locally                                 |
 | Migrations, health, redirect to Steam, rejection of a forged login | Production                              |
@@ -39,8 +40,8 @@ private library against the real Steam API. Private libraries are covered by tes
 
 - Any Steam user can sign in and create families. There is no allowlist and no rate limit, and all
   users share the quota of one Steam key.
-- The browser reaches the API through the frontend, at `/api`. Railway domains cannot share cookies
-  between services, and this also keeps the backend private.
+- The browser calls the API directly, on a subdomain of the frontend, so that they can share the
+  session cookie.
 - The creator's own library is collected when a family is created.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.

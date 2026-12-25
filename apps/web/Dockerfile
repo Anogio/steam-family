@@ -7,6 +7,9 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter @steam-family/web
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_API_URL
+# Without it, browsers would be sent to the development address.
+RUN test -n "$NEXT_PUBLIC_API_URL"
 RUN pnpm --filter @steam-family/web run build
 
 FROM node:26-slim
