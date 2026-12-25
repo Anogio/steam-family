@@ -18,10 +18,8 @@ beforeEach(async () => {
   app.steam.owns(BOB, game(10, 50), game(30, 500));
   client = await app.signIn(ALICE);
   path = `/families/${(await client.post('/families', { name: 'Home' })).body.id}`;
-  const added = await client.post(`${path}/members`, { steamId64: BOB });
-  bobId = added.body.member.steamAccountId;
+  bobId = await app.addMember(client, path, BOB);
   aliceId = (await client.get('/auth/me')).body.steamAccountId;
-  await app.settle();
 });
 
 const appids = (library: { games: { appid: number }[] }) => library.games.map((item) => item.appid);
@@ -37,8 +35,8 @@ describe('aggregation', () => {
       playtimeForever: 150,
       playtime2weeks: 5,
       playtimes: [
-        { steamAccountId: aliceId, isOwned: true, playtimeForever: 100, playtime2weeks: 5 },
-        { steamAccountId: bobId, isOwned: true, playtimeForever: 50, playtime2weeks: null },
+        { steamAccountId: aliceId, playtimeForever: 100, playtime2weeks: 5 },
+        { steamAccountId: bobId, playtimeForever: 50, playtime2weeks: null },
       ],
       tagIds: [],
     });
@@ -91,8 +89,8 @@ describe('borrowed games', () => {
     const { body } = await client.get(`${path}/library/30`);
     expect(body).toMatchObject({ playtimeForever: 540, playtime2weeks: 7 });
     expect(body.playtimes).toEqual([
-      { steamAccountId: bobId, isOwned: true, playtimeForever: 500, playtime2weeks: null },
-      { steamAccountId: aliceId, isOwned: false, playtimeForever: 40, playtime2weeks: 7 },
+      { steamAccountId: bobId, playtimeForever: 500, playtime2weeks: null },
+      { steamAccountId: aliceId, playtimeForever: 40, playtime2weeks: 7 },
     ]);
     expect((await memberSnapshot(aliceId)).gameCount).toBe(2);
   });
@@ -111,10 +109,11 @@ describe('unknown is not zero', () => {
     );
 
   test('a member without a snapshot is reported as unknown, not as empty', async () => {
+    const carol = await app.signIn(CAROL);
     app.steam.isPrivate(CAROL);
-    const added = await client.post(`${path}/members`, { steamId64: CAROL });
-    await app.settle();
-    expect(await member(added.body.member.steamAccountId)).toMatchObject({
+    path = `/families/${(await carol.post('/families', { name: 'Other' })).body.id}`;
+    const { body } = await carol.get(`${path}/library`);
+    expect(body.members[0]).toMatchObject({
       libraryState: 'unavailable',
       snapshot: null,
     });
@@ -122,9 +121,8 @@ describe('unknown is not zero', () => {
 
   test('a valid empty library is reported as empty', async () => {
     app.steam.owns(CAROL);
-    const added = await client.post(`${path}/members`, { steamId64: CAROL });
-    await app.settle();
-    expect(await member(added.body.member.steamAccountId)).toMatchObject({
+    const carolId = await app.addMember(client, path, CAROL);
+    expect(await member(carolId)).toMatchObject({
       libraryState: 'empty',
       snapshot: { gameCount: 0 },
     });

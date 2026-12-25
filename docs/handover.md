@@ -44,10 +44,9 @@ Private libraries were also checked against the real Steam API, with accounts th
   users share the quota of one Steam key.
 - The browser calls the API directly, on a subdomain of the frontend, so that they can share the
   session cookie.
-- People can be picked while creating a family. Everyone joins at once, then their libraries are
-  collected together, four at a time. The creator's own library is included.
-- Only people whose library can be read may be added. The browser asks for each person as they are
-  picked. The API itself does not refuse others, because a library can become private at any time.
+- People can be picked while creating a family. The family opens with everyone's library.
+- Only people whose library can be read may be added. A library that becomes private later keeps its
+  last known games.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
 - "Unplayed by me" includes games that only other members own.

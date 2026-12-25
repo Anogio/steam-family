@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { RefreshWhileCollecting } from '@/components/refresh-while-collecting';
 import ui from '@/components/ui.module.css';
 import { getCurrentUser, getFamily, getMembers } from '@/lib/server-api';
 import { AddMemberForm } from './add-member-form';
@@ -15,7 +14,6 @@ export default async function MembersPage({ params }: PageProps<'/families/[fami
   ]);
   return (
     <div className={ui.page}>
-      <RefreshWhileCollecting members={members} />
       <section className={ui.section}>
         <h1>Members</h1>
         <MemberList

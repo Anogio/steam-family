@@ -5,10 +5,8 @@ import { useState } from 'react';
 import { AccountPicker } from '@/components/account-picker';
 import { PrivateLibraryNotice } from '@/components/private-library-notice';
 import ui from '@/components/ui.module.css';
-import type { AddMemberResult, Member, SteamProfile } from '@/lib/api-types';
-import { callApi } from '@/lib/client-api';
-import { memberName } from '@/lib/library';
-import { isLibraryPublic } from '@/lib/library-availability';
+import type { Member, SteamProfile } from '@/lib/api-types';
+import { ApiError, callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 interface AddMemberFormProps {
@@ -24,15 +22,15 @@ export function AddMemberForm({ familyId, members }: AddMemberFormProps) {
 
   async function add(profile: SteamProfile): Promise<boolean> {
     setResult(null);
-    if (!(await isLibraryPublic(profile.steamId64))) {
+    try {
+      await callApi('POST', `/families/${familyId}/members`, { steamId64: profile.steamId64 });
+    } catch (cause) {
+      if (!(cause instanceof ApiError && cause.code === 'LIBRARY_NOT_PUBLIC')) throw cause;
       setRefused(profile);
       return false;
     }
-    const added = await callApi<AddMemberResult>('POST', `/families/${familyId}/members`, {
-      steamId64: profile.steamId64,
-    });
     setRefused(null);
-    setResult(describeResult(added));
+    setResult(`Added ${profile.displayName}.`);
     router.refresh();
     return true;
   }
@@ -51,7 +49,7 @@ export function AddMemberForm({ familyId, members }: AddMemberFormProps) {
           isChecking={pending}
           onCheckAgain={() =>
             run(async () => {
-              if (await isLibraryPublic(refused.steamId64)) setRefused(null);
+              await add(refused);
             })
           }
         />
@@ -64,9 +62,4 @@ export function AddMemberForm({ familyId, members }: AddMemberFormProps) {
       {result && <p role="status">{result}</p>}
     </>
   );
-}
-
-function describeResult({ membership, member }: AddMemberResult): string {
-  const name = memberName(member);
-  return membership === 'created' ? `Added ${name}.` : `${name} is already a member.`;
 }

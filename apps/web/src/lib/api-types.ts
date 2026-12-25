@@ -8,7 +8,6 @@ export interface CurrentUser {
 export interface Family {
   id: string;
   name: string;
-  memberCount: number;
 }
 
 export type LibraryState = 'never_collected' | 'unavailable' | 'collected' | 'empty' | 'stale';
@@ -21,8 +20,6 @@ export interface Member {
   profileUrl: string | null;
   lastSyncStatus: 'success' | 'unavailable' | 'error' | null;
   libraryState: LibraryState;
-  /** Whether a background collection is about to update this member's library. */
-  isCollecting: boolean;
   snapshot: {
     collectedAt: string;
     gameCount: number;
@@ -34,7 +31,6 @@ export interface Member {
 /** Of a member who owns the game, or who played it without owning it. */
 export interface MemberPlaytime {
   steamAccountId: string;
-  isOwned: boolean;
   playtimeForever: number;
   playtime2weeks: number | null;
 }
@@ -73,9 +69,4 @@ export type FriendList = { kind: 'available'; friends: SteamProfile[] } | { kind
 /** `unavailable` means the account does not show its games to everyone. */
 export interface LibraryAvailability {
   kind: 'available' | 'unavailable';
-}
-
-export interface AddMemberResult {
-  membership: 'created' | 'already_member';
-  member: Member;
 }

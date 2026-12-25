@@ -106,7 +106,6 @@ describe('describeLibrary', () => {
     profileUrl: null,
     lastSyncStatus: 'success',
     libraryState: 'collected',
-    isCollecting: false,
     snapshot: { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2, reportsPlaytime: true },
     ...overrides,
   });
@@ -124,10 +123,6 @@ describe('describeLibrary', () => {
     [
       'Collection failed',
       { libraryState: 'never_collected', lastSyncStatus: 'error', snapshot: null },
-    ],
-    [
-      'Collecting library…',
-      { libraryState: 'never_collected', lastSyncStatus: null, isCollecting: true, snapshot: null },
     ],
     [
       'Not collected yet',

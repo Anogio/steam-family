@@ -2,7 +2,7 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
-import { ZodPipe } from '../../shared/validation.ts';
+import { steamId64Schema, ZodPipe } from '../../shared/validation.ts';
 import {
   type FriendList,
   type LibraryAvailability,
@@ -29,7 +29,9 @@ export class SteamDirectoryController {
   }
 
   @Get('accounts/:steamId64/library-availability')
-  libraryAvailability(@Param('steamId64') steamId64: string): Promise<LibraryAvailability> {
+  libraryAvailability(
+    @Param('steamId64', new ZodPipe(steamId64Schema)) steamId64: string,
+  ): Promise<LibraryAvailability> {
     return this.directory.getLibraryAvailability(steamId64);
   }
 }

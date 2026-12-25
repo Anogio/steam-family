@@ -49,8 +49,6 @@ export class CollectLibraries {
   private async collect(steamAccountId: string): Promise<CollectionOutcome> {
     const account = await this.accounts.findById(steamAccountId);
     if (!account) throw new Error('Steam account not found');
-    await this.accounts.recordSyncAttempt(account.id, new Date());
-
     const library = await this.steam.getLibrary(account.steamId64);
     if (library.kind === 'unavailable') {
       await this.accounts.recordSyncStatus(account.id, 'unavailable');

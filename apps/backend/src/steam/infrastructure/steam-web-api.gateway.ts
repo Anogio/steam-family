@@ -62,7 +62,7 @@ interface RequestPolicy {
   retryDelaysMs: number[];
 }
 
-/** Someone waits for these answers. Libraries are collected in the background. */
+/** Libraries can be large, so they get more time. */
 const INTERACTIVE_POLICY: RequestPolicy = { timeoutMs: 3_000, retryDelaysMs: [500] };
 const LIBRARY_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500, 1_000] };
 

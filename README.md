@@ -49,10 +49,9 @@ Integration tests create their own databases and never touch your development da
 
 ## How collection works
 
-- `CollectLibraries` is the only code that collects a library. The daily worker calls it for every
-  member. Adding a member or creating a family calls it in the background, and only if the account
-  has no successful collection from the last 24 hours.
-- A background collection lives in the API process. If the process stops, the daily worker catches up.
+- The daily worker collects the library of every member.
+- Adding people reads their libraries first, and saves them right away. An account whose library cannot
+  be read is refused. Only the creator of a family may keep their own library private.
 - Each account has at most one snapshot per UTC day. A successful collection replaces that day's
   snapshot in one transaction. A failed one changes nothing.
 - The family library is computed from each current member's latest snapshot.

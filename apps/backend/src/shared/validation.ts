@@ -1,5 +1,6 @@
 import { HttpStatus, type PipeTransform } from '@nestjs/common';
 import { z } from 'zod';
+import { isSteamId64 } from '../steam/domain/steam-id.ts';
 import { AppError } from './errors.ts';
 
 export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.infer<T>> {
@@ -39,5 +40,10 @@ export const appidPipe = new ZodPipe(
     .positive('Invalid AppID')
     .max(2_147_483_647, 'Invalid AppID'),
 );
+
+export const steamId64Schema = z
+  .string({ error: 'steamId64 must be a string' })
+  .trim()
+  .refine(isSteamId64, 'Enter a valid SteamID64: 17 digits, usually starting with 7656119');
 
 export const uuidPipe = new ZodPipe(z.guid('Invalid identifier'));

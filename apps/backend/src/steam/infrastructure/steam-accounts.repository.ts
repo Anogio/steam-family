@@ -30,13 +30,6 @@ export class SteamAccountsRepository {
     return account;
   }
 
-  async recordSyncAttempt(id: string, attemptedAt: Date): Promise<void> {
-    await this.db
-      .update(steamAccounts)
-      .set({ lastSyncAttemptAt: attemptedAt })
-      .where(eq(steamAccounts.id, id));
-  }
-
   async recordSyncStatus(
     id: string,
     status: SyncStatus,
@@ -44,7 +37,7 @@ export class SteamAccountsRepository {
   ): Promise<void> {
     await executor
       .update(steamAccounts)
-      .set({ lastSyncStatus: status })
+      .set({ lastSyncStatus: status, lastSyncAttemptAt: new Date() })
       .where(eq(steamAccounts.id, id));
   }
 

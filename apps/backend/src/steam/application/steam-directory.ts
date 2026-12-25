@@ -1,7 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppError } from '../../shared/errors.ts';
 import { type AccountReference, parseAccountReference } from '../domain/account-reference.ts';
-import { isSteamId64 } from '../domain/steam-id.ts';
 import { SteamAccountsRepository } from '../infrastructure/steam-accounts.repository.ts';
 import { SteamGateway, type SteamProfile } from './steam-gateway.ts';
 
@@ -59,9 +58,6 @@ export class SteamDirectory {
 
   /** Asks Steam every time, because owners change their privacy settings. */
   async getLibraryAvailability(steamId64: string): Promise<LibraryAvailability> {
-    if (!isSteamId64(steamId64)) {
-      throw new AppError(HttpStatus.BAD_REQUEST, 'INVALID_STEAM_ID', 'Enter a valid SteamID64');
-    }
     const { kind } = await this.steam.getLibrary(steamId64);
     return { kind };
   }

@@ -3,7 +3,14 @@ import { apiUrl } from './api-url';
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Its message is safe to show to the user. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 
 export async function callApi<T = void>(method: Method, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -22,16 +29,16 @@ export async function callApi<T = void>(method: Method, path: string, body?: unk
     throw new ApiError('Your session has ended. Sign in again.');
   }
   const text = await response.text();
-  if (!response.ok) throw new ApiError(errorMessage(text));
+  if (!response.ok) throw parseError(text);
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-function errorMessage(text: string): string {
+function parseError(text: string): ApiError {
   try {
-    const message: unknown = JSON.parse(text)?.error?.message;
-    if (typeof message === 'string') return message;
+    const error = JSON.parse(text)?.error;
+    if (typeof error?.message === 'string') return new ApiError(error.message, error.code);
   } catch {
     // The hosting platform can answer with plain text.
   }
-  return 'Something went wrong. Try again in a moment.';
+  return new ApiError('Something went wrong. Try again in a moment.');
 }

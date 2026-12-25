@@ -9,12 +9,8 @@ export interface MemberRecord {
   displayName: string | null;
   avatarUrl: string | null;
   profileUrl: string | null;
-  joinedAt: string;
-  isRegistered: boolean;
-  lastSyncAttemptAt: string | null;
   lastSyncStatus: SyncStatus | null;
   snapshot: {
-    date: string;
     collectedAt: string;
     /** Owned games only. */
     gameCount: number;
@@ -28,7 +24,6 @@ export interface MemberRecord {
 
 export interface MemberPlaytime {
   steamAccountId: string;
-  isOwned: boolean;
   playtimeForever: number;
   playtime2weeks: number | null;
 }
@@ -72,12 +67,8 @@ export class LibraryRepository {
         p.display_name AS "displayName",
         p.avatar_url AS "avatarUrl",
         p.profile_url AS "profileUrl",
-        ${isoTimestamp(sql`m.joined_at`)} AS "joinedAt",
-        u.id IS NOT NULL AS "isRegistered",
-        ${isoTimestamp(sql`a.last_sync_attempt_at`)} AS "lastSyncAttemptAt",
         a.last_sync_status AS "lastSyncStatus",
         CASE WHEN s.id IS NOT NULL THEN json_build_object(
-          'date', s.snapshot_date,
           'collectedAt', ${isoTimestamp(sql`s.collected_at`)},
           'gameCount', totals.game_count,
           'reportsPlaytime', totals.reports_playtime
@@ -85,9 +76,8 @@ export class LibraryRepository {
       FROM family_memberships m
       JOIN steam_accounts a ON a.id = m.steam_account_id
       LEFT JOIN steam_profile_cache p ON p.steam_account_id = a.id
-      LEFT JOIN users u ON u.steam_account_id = a.id
       LEFT JOIN LATERAL (
-        SELECT id, snapshot_date, collected_at
+        SELECT id, collected_at
         FROM library_snapshots
         WHERE steam_account_id = a.id
         ORDER BY snapshot_date DESC
@@ -150,7 +140,6 @@ export class LibraryRepository {
         json_agg(
           json_build_object(
             'steamAccountId', latest.steam_account_id,
-            'isOwned', sg.is_owned,
             'playtimeForever', sg.playtime_forever,
             'playtime2weeks', sg.playtime_2weeks
           )

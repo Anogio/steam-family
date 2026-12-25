@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 import { CurrentUser } from '../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
-import { nameSchema, ZodPipe } from '../shared/validation.ts';
+import { nameSchema, steamId64Schema, ZodPipe } from '../shared/validation.ts';
 import type { FamilySummary } from './families.repository.ts';
 import { FamiliesService } from './families.service.ts';
 import { FamilyAccessGuard } from './family-access.guard.ts';
@@ -27,9 +27,7 @@ type FamilyBody = z.infer<typeof familySchema>;
 const newFamilySchema = familySchema.extend({
   /** Accounts that join together with the creator. */
   steamId64s: z
-    .array(z.string({ error: 'steamId64s must contain strings' }), {
-      error: 'steamId64s must be a list',
-    })
+    .array(steamId64Schema, { error: 'steamId64s must be a list' })
     .max(50, 'Add 50 accounts or fewer at once')
     .default([]),
 });
@@ -59,10 +57,11 @@ export class FamiliesController {
 
   @Patch(':familyId')
   @UseGuards(FamilyAccessGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
   rename(
     @Param('familyId') familyId: string,
     @Body(new ZodPipe(familySchema)) body: FamilyBody,
-  ): Promise<FamilySummary> {
+  ): Promise<void> {
     return this.families.rename(familyId, body.name);
   }
 

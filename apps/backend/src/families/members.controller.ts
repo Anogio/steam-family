@@ -7,18 +7,16 @@ import {
   HttpStatus,
   Param,
   Post,
-  Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { z } from 'zod';
 import { type FamilyMember, GetFamilyLibrary } from '../library/application/get-family-library.ts';
-import { uuidPipe, ZodPipe } from '../shared/validation.ts';
-import { type AddMemberResult, FamiliesService } from './families.service.ts';
+import { steamId64Schema, uuidPipe, ZodPipe } from '../shared/validation.ts';
+import { FamiliesService } from './families.service.ts';
 import { FamilyAccessGuard } from './family-access.guard.ts';
 
 const addMemberSchema = z.object(
-  { steamId64: z.string({ error: 'steamId64 must be a string' }).trim() },
+  { steamId64: steamId64Schema },
   { error: 'steamId64 is required' },
 );
 
@@ -36,14 +34,12 @@ export class MembersController {
   }
 
   @Post()
-  async add(
+  @HttpCode(HttpStatus.NO_CONTENT)
+  add(
     @Param('familyId') familyId: string,
     @Body(new ZodPipe(addMemberSchema)) body: z.infer<typeof addMemberSchema>,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<AddMemberResult> {
-    const result = await this.families.addMember(familyId, body.steamId64);
-    if (result.membership === 'already_member') response.status(HttpStatus.OK);
-    return result;
+  ): Promise<void> {
+    return this.families.addMember(familyId, body.steamId64);
   }
 
   @Delete(':steamAccountId')

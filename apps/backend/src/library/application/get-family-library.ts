@@ -7,12 +7,9 @@ import {
   type LibrarySort,
   type MemberRecord,
 } from '../infrastructure/library.repository.ts';
-import { BackgroundCollection } from './background-collection.ts';
 
 export interface FamilyMember extends MemberRecord {
   libraryState: LibraryState;
-  /** Whether a background collection is about to update this member's library. */
-  isCollecting: boolean;
 }
 
 export interface LibraryGame extends Omit<GameRecord, 'name'> {
@@ -28,25 +25,14 @@ export interface FamilyLibrary {
 
 @Injectable()
 export class GetFamilyLibrary {
-  constructor(
-    private readonly library: LibraryRepository,
-    private readonly backgroundCollection: BackgroundCollection,
-  ) {}
+  constructor(private readonly library: LibraryRepository) {}
 
   async listMembers(familyId: string): Promise<FamilyMember[]> {
     const members = await this.library.listMembers(familyId);
     return members.map((member) => ({
       ...member,
       libraryState: deriveLibraryState(member.lastSyncStatus, member.snapshot),
-      isCollecting: this.backgroundCollection.isRunning(member.steamAccountId),
     }));
-  }
-
-  async getMember(familyId: string, steamAccountId: string): Promise<FamilyMember> {
-    const members = await this.listMembers(familyId);
-    const member = members.find((candidate) => candidate.steamAccountId === steamAccountId);
-    if (!member) throw new AppError(HttpStatus.NOT_FOUND, 'MEMBER_NOT_FOUND', 'Member not found');
-    return member;
   }
 
   async getLibrary(

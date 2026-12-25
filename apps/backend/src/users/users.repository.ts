@@ -6,12 +6,10 @@ import type { SteamProfile } from '../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../steam/infrastructure/steam-accounts.repository.ts';
 
 export interface UserWithProfile {
-  id: string;
   steamAccountId: string;
   steamId64: string;
   displayName: string | null;
   avatarUrl: string | null;
-  profileUrl: string | null;
 }
 
 @Injectable()
@@ -42,12 +40,10 @@ export class UsersRepository {
   async findWithProfile(userId: string): Promise<UserWithProfile | undefined> {
     const [user] = await this.db
       .select({
-        id: users.id,
         steamAccountId: steamAccounts.id,
         steamId64: steamAccounts.steamId64,
         displayName: steamProfileCache.displayName,
         avatarUrl: steamProfileCache.avatarUrl,
-        profileUrl: steamProfileCache.profileUrl,
       })
       .from(users)
       .innerJoin(steamAccounts, eq(steamAccounts.id, users.steamAccountId))

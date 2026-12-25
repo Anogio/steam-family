@@ -78,7 +78,7 @@ test('tells whether a library is public, following changes at once', async () =>
 test('rejects an invalid SteamID64 without asking Steam', async () => {
   expect(await alice.get(availabilityPath('123'))).toMatchObject({
     status: 400,
-    body: { error: { code: 'INVALID_STEAM_ID' } },
+    body: { error: { code: 'INVALID_INPUT' } },
   });
   expect(app.steam.requestedLibraries).toEqual([]);
 });

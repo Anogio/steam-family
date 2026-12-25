@@ -138,10 +138,8 @@ describe('daily collection', () => {
     const { body } = await client.post('/families', { name: `Family of ${owner}` });
     const memberIds: string[] = [];
     for (const steamId64 of others) {
-      const added = await client.post(`/families/${body.id}/members`, { steamId64 });
-      memberIds.push(added.body.member.steamAccountId);
+      memberIds.push(await app.addMember(client, `/families/${body.id}`, steamId64));
     }
-    await app.settle();
     return { client, path: `/families/${body.id}`, memberIds };
   }
 

@@ -39,13 +39,6 @@ export function LibraryView({
 }: LibraryViewProps) {
   const [games, setGames] = useState(initialGames);
   const [tags, setTags] = useState(initialTags);
-  const [loadedGames, setLoadedGames] = useState(initialGames);
-  // A background collection brings new games while the search and filters must stay as they are.
-  if (loadedGames !== initialGames) {
-    setLoadedGames(initialGames);
-    setGames(initialGames);
-    setTags(initialTags);
-  }
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortOrder>('playtime_desc');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -73,10 +66,7 @@ export function LibraryView({
     [members],
   );
   const longestPlaytime = Math.max(1, ...games.map((game) => game.playtimeForever));
-  const isCollecting = members.some((member) => member.isCollecting);
-  const unknownMembers = members.filter(
-    (member) => isOwnershipUnknown(member) && !member.isCollecting,
-  );
+  const unknownMembers = members.filter(isOwnershipUnknown);
   const editedGame = games.find((game) => game.appid === editedAppid);
 
   function toggleFilter(tagId: string) {
@@ -148,11 +138,7 @@ export function LibraryView({
       )}
 
       {games.length === 0 ? (
-        <EmptyLibrary
-          familyId={familyId}
-          isCollecting={isCollecting}
-          hasUnknownMembers={unknownMembers.length > 0}
-        />
+        <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
       ) : (
         <>
           <div className={styles.filters}>
@@ -264,19 +250,10 @@ export function LibraryView({
 
 interface EmptyLibraryProps {
   familyId: string;
-  isCollecting: boolean;
   hasUnknownMembers: boolean;
 }
 
 function EmptyLibrary(props: EmptyLibraryProps) {
-  if (props.isCollecting) {
-    return (
-      <div className={styles.empty} role="status">
-        <h2>Collecting games from Steam…</h2>
-        <p>They appear here as soon as they are ready.</p>
-      </div>
-    );
-  }
   return (
     <div className={styles.empty}>
       <h2>No games to show yet</h2>
