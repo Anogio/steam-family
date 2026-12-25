@@ -20,7 +20,7 @@ export interface GameFilter {
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
   /** Only games that someone in the family wrote a comment about. */
-  annotated?: boolean;
+  commented?: boolean;
   appid?: number;
 }
 
@@ -158,7 +158,7 @@ function filterConditions(filter: GameFilter): SQL[] {
     conditions.push(sql`"tagIds" @> ARRAY[${tagIds}]`);
   }
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
-  if (filter.annotated) conditions.push(sql`json_array_length(comments) > 0`);
+  if (filter.commented) conditions.push(sql`json_array_length(comments) > 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
   }

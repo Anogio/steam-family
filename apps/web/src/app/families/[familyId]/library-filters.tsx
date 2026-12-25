@@ -10,8 +10,8 @@ interface LibraryFiltersProps {
   /** `false` when the user's own playtime is unknown. */
   canFilterUnplayed: boolean;
   onOnlyUnplayedChange: (onlyUnplayed: boolean) => void;
-  onlyAnnotated: boolean;
-  onOnlyAnnotatedChange: (onlyAnnotated: boolean) => void;
+  onlyCommented: boolean;
+  onOnlyCommentedChange: (onlyCommented: boolean) => void;
 }
 
 export function LibraryFilters({
@@ -21,8 +21,8 @@ export function LibraryFilters({
   onlyUnplayed,
   canFilterUnplayed,
   onOnlyUnplayedChange,
-  onlyAnnotated,
-  onOnlyAnnotatedChange,
+  onlyCommented,
+  onOnlyCommentedChange,
 }: LibraryFiltersProps) {
   return (
     <fieldset className={styles.chips}>
@@ -40,10 +40,10 @@ export function LibraryFilters({
       <button
         type="button"
         className={styles.chip}
-        aria-pressed={onlyAnnotated}
-        onClick={() => onOnlyAnnotatedChange(!onlyAnnotated)}
+        aria-pressed={onlyCommented}
+        onClick={() => onOnlyCommentedChange(!onlyCommented)}
       >
-        Annotated
+        Commented
       </button>
       {tags.length > 0 && <span className={styles.divider} aria-hidden="true" />}
       {tags.map((tag) => (

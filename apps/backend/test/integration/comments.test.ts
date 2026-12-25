@@ -62,7 +62,7 @@ test('each member has one comment per game, which only they can change', async (
 
 test('the library can show only games with comments', async () => {
   await write(bob, 20, 'Try this');
-  const { body } = await alice.get(`${path}/library?annotated=true`);
+  const { body } = await alice.get(`${path}/library?commented=true`);
   expect(body).toMatchObject({ matchCount: 1, gameCount: 2, games: [{ appid: 20 }] });
 });
 

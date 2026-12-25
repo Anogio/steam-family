@@ -49,7 +49,7 @@ export function LibraryView({
     update({ search }, 'replace'),
   );
   const [taggedGame, setTaggedGame] = useState<Game | null>(null);
-  const [annotatedGame, setAnnotatedGame] = useState<Game | null>(null);
+  const [commentedGame, setCommentedGame] = useState<Game | null>(null);
   /** Increases when tags or comments change, so that lists follow. */
   const [revision, setRevision] = useState(0);
 
@@ -57,7 +57,7 @@ export function LibraryView({
   const results = useGames(gamesPath(familyId, query), revision, first);
   const { gameCount, matchCount } = results.page ?? first.page;
   const isFiltered =
-    query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.annotated;
+    query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.commented;
   const grouped = state.groupedByTag && tags.length > 0;
   const colors = useMemo(
     () =>
@@ -89,7 +89,7 @@ export function LibraryView({
 
   function clearFilters() {
     setSearchText('');
-    update({ search: '', tagIds: [], unplayedByMe: false, annotated: false });
+    update({ search: '', tagIds: [], unplayedByMe: false, commented: false });
   }
 
   function reloadGames() {
@@ -121,7 +121,7 @@ export function LibraryView({
     colors,
     currentSteamAccountId,
     onEditTags: setTaggedGame,
-    onEditComment: setAnnotatedGame,
+    onEditComment: setCommentedGame,
   };
   const groups = [
     ...tags.map((tag) => ({
@@ -169,8 +169,8 @@ export function LibraryView({
               onlyUnplayed={query.unplayedByMe}
               canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
               onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
-              onlyAnnotated={query.annotated}
-              onOnlyAnnotatedChange={(annotated) => update({ annotated })}
+              onlyCommented={query.commented}
+              onOnlyCommentedChange={(commented) => update({ commented })}
             />
             <LibraryDisplay
               matchCount={matchCount}
@@ -212,15 +212,15 @@ export function LibraryView({
             onClose={() => setTaggedGame(null)}
           />
         )}
-        {annotatedGame && (
+        {commentedGame && (
           <CommentDialog
             familyId={familyId}
-            game={annotatedGame}
-            comment={annotatedGame.comments.find(
+            game={commentedGame}
+            comment={commentedGame.comments.find(
               (comment) => comment.author.steamAccountId === currentSteamAccountId,
             )}
             onChange={reloadGames}
-            onClose={() => setAnnotatedGame(null)}
+            onClose={() => setCommentedGame(null)}
           />
         )}
       </div>

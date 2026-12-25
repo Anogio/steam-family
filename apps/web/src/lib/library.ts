@@ -10,7 +10,7 @@ export interface GameQuery {
   /** Only games that the user never played, whether or not they own them. */
   unplayedByMe: boolean;
   /** Only games that someone in the family wrote a comment about. */
-  annotated: boolean;
+  commented: boolean;
   sort: SortOrder;
 }
 
@@ -38,7 +38,7 @@ export function parseLibraryState(parameters: URLSearchParams): LibraryState {
       .slice(0, MAX_SEARCH_LENGTH),
     tagIds: (parameters.get('tags') ?? '').split(',').filter(Boolean),
     unplayedByMe: parameters.get('unplayedByMe') === 'true',
-    annotated: parameters.get('annotated') === 'true',
+    commented: parameters.get('commented') === 'true',
     sort: Object.hasOwn(SORT_LABELS, sort) ? (sort as SortOrder) : DEFAULT_SORT,
     groupedByTag: parameters.get('groupedByTag') === 'true',
   };
@@ -80,13 +80,13 @@ export function gamesPath(familyId: string, query: GameQuery): string {
 }
 
 function filterParameters(
-  query: Pick<GameQuery, 'search' | 'tagIds' | 'unplayedByMe' | 'annotated'>,
+  query: Pick<GameQuery, 'search' | 'tagIds' | 'unplayedByMe' | 'commented'>,
 ): URLSearchParams {
   const parameters = new URLSearchParams();
   if (query.search) parameters.set('search', query.search);
   if (query.tagIds.length > 0) parameters.set('tags', query.tagIds.join(','));
   if (query.unplayedByMe) parameters.set('unplayedByMe', 'true');
-  if (query.annotated) parameters.set('annotated', 'true');
+  if (query.commented) parameters.set('commented', 'true');
   return parameters;
 }
 

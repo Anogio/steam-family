@@ -30,7 +30,7 @@ const gameQuerySchema = z.object({
   tags: commaSeparated().pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
   untagged: flagSchema,
   unplayedByMe: flagSchema,
-  annotated: flagSchema,
+  commented: flagSchema,
   offset: offsetSchema,
 });
 
