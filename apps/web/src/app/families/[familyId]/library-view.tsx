@@ -3,20 +3,22 @@
 import type { Game, Member, SortOrder, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Avatar } from '@/components/avatar';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { pluralize } from '@/lib/format';
 import {
-  describeLibrary,
   filterGames,
   groupByTag,
   isOwnershipUnknown,
   isPlaytimeKnown,
   memberName,
 } from '@/lib/library';
+import { EmptyLibrary } from './empty-library';
 import { GameList } from './game-list';
 import styles from './library.module.css';
+import { LibraryDisplay } from './library-display';
+import { LibraryFilters } from './library-filters';
+import { LibraryMembers } from './library-members';
 import { TagDialog } from './tag-dialog';
 
 const MEMBER_COLORS = 8;
@@ -68,7 +70,7 @@ export function LibraryView({
   const unknownMembers = members.filter(isOwnershipUnknown);
   const editedGame = games.find((game) => game.appid === editedAppid);
 
-  function toggleFilter(tagId: string) {
+  function toggleTag(tagId: string) {
     setSelectedTagIds((current) =>
       current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
     );
@@ -112,21 +114,7 @@ export function LibraryView({
   return (
     <div className={styles.library}>
       <h1 className={ui.visuallyHidden}>Library</h1>
-      <ul className={styles.members} aria-label="Members">
-        {members.map((member) => (
-          <li
-            key={member.steamAccountId}
-            className={styles.member}
-            style={{ '--member': colors.get(member.steamAccountId) } as React.CSSProperties}
-          >
-            <Avatar url={member.avatarUrl} name={memberName(member)} size={36} />
-            <span className={styles.memberText}>
-              <span className={styles.memberName}>{memberName(member)}</span>
-              <span className={ui.hint}>{describeLibrary(member)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <LibraryMembers members={members} colors={colors} />
 
       {unknownMembers.length > 0 && games.length > 0 && (
         <p className={styles.notice}>
@@ -140,82 +128,27 @@ export function LibraryView({
         <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
       ) : (
         <>
-          <div className={styles.filters}>
-            <input
-              type="search"
-              className={`${ui.input} ${styles.search}`}
-              placeholder="Find a game"
-              aria-label="Find a game"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <fieldset className={styles.chips}>
-              <legend className={ui.visuallyHidden}>Show only games that match all of these</legend>
-              <button
-                type="button"
-                className={styles.chip}
-                aria-pressed={unplayedBy !== null}
-                disabled={!canFilterUnplayed}
-                onClick={() => setOnlyUnplayed(!onlyUnplayed)}
-              >
-                Unplayed by me
-              </button>
-              {!canFilterUnplayed && <span className={ui.hint}>Your playtime is not shared</span>}
-              {tags.length > 0 && <span className={styles.divider} aria-hidden="true" />}
-              {tags.map((tag) => (
-                <button
-                  key={tag.id}
-                  type="button"
-                  className={styles.chip}
-                  aria-pressed={selectedTagIds.includes(tag.id)}
-                  onClick={() => toggleFilter(tag.id)}
-                >
-                  {tag.name}
-                </button>
-              ))}
-            </fieldset>
-          </div>
-
-          <div className={styles.display}>
-            <div className={styles.results}>
-              <p className={styles.resultCount} aria-live="polite">
-                {isFiltered
-                  ? `${visibleGames.length} of ${pluralize(games.length, 'game')}`
-                  : pluralize(games.length, 'game')}
-              </p>
-              {isFiltered && (
-                <button
-                  type="button"
-                  className={styles.editTags}
-                  aria-label="Clear search and filters"
-                  onClick={clearFilters}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            {tags.length > 0 && (
-              <label className={styles.toggle}>
-                <input
-                  type="checkbox"
-                  checked={grouped}
-                  onChange={(event) => setGrouped(event.target.checked)}
-                />
-                Group by tag
-              </label>
-            )}
-            <select
-              className={ui.input}
-              aria-label="Sort by"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortOrder)}
-            >
-              <option value="playtime_desc">Most played</option>
-              <option value="recent_playtime_desc">Most played recently</option>
-              <option value="playtime_asc">Least played</option>
-              <option value="name_asc">Name</option>
-            </select>
-          </div>
+          <LibraryFilters
+            tags={tags}
+            search={search}
+            onSearchChange={setSearch}
+            selectedTagIds={selectedTagIds}
+            onToggleTag={toggleTag}
+            onlyUnplayed={unplayedBy !== null}
+            canFilterUnplayed={canFilterUnplayed}
+            onOnlyUnplayedChange={setOnlyUnplayed}
+          />
+          <LibraryDisplay
+            visibleCount={visibleGames.length}
+            totalCount={games.length}
+            isFiltered={isFiltered}
+            onClearFilters={clearFilters}
+            canGroup={tags.length > 0}
+            grouped={grouped}
+            onGroupedChange={setGrouped}
+            sort={sort}
+            onSortChange={setSort}
+          />
 
           {grouped ? (
             groupByTag(visibleGames, tags).map((group) => (
@@ -243,27 +176,6 @@ export function LibraryView({
           onClose={() => setEditedAppid(null)}
         />
       )}
-    </div>
-  );
-}
-
-interface EmptyLibraryProps {
-  familyId: string;
-  hasUnknownMembers: boolean;
-}
-
-function EmptyLibrary(props: EmptyLibraryProps) {
-  return (
-    <div className={styles.empty}>
-      <h2>No games to show yet</h2>
-      <p>
-        {props.hasUnknownMembers
-          ? 'We could not read every library. Members can make their game details public in Steam’s privacy settings. We check again every day.'
-          : 'None of the members own a game. Add another Steam account to fill the library.'}
-      </p>
-      <Link href={`/families/${props.familyId}/members`} className={`${ui.button} ${ui.primary}`}>
-        Go to members
-      </Link>
     </div>
   );
 }
