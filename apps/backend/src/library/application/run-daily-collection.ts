@@ -15,7 +15,6 @@ export class RunDailyCollection {
   async execute(): Promise<CollectionReport> {
     const steamAccountIds = await this.accounts.listIdsWithMembership();
     await this.profiles.refreshStale(steamAccountIds);
-    const outcomes = await this.collectLibraries.execute(steamAccountIds);
-    return summarizeCollection([...outcomes.values()]);
+    return summarizeCollection(await this.collectLibraries.execute(steamAccountIds));
   }
 }

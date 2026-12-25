@@ -15,7 +15,6 @@ export type Executor = Database | Transaction;
 
 export const DATABASE = Symbol('DATABASE');
 export const DATABASE_POOL = Symbol('DATABASE_POOL');
-export const LOCK_POOL = Symbol('LOCK_POOL');
 
 export function createPool(connectionString: string, max: number): pg.Pool {
   return new pg.Pool({ connectionString, max, connectionTimeoutMillis: 10_000 });

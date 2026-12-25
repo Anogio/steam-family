@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AccountLock } from '../../database/account-lock.ts';
 import { describeError } from '../../shared/errors.ts';
 import { SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
@@ -15,21 +14,20 @@ export class CollectLibraries {
     private readonly steam: SteamGateway,
     private readonly accounts: SteamAccountsRepository,
     private readonly snapshots: SnapshotsRepository,
-    private readonly lock: AccountLock,
   ) {}
 
   /** Never rejects because of one account: its failure is reported as that account's outcome. */
-  async execute(steamAccountIds: string[]): Promise<Map<string, CollectionOutcome>> {
-    const outcomes = new Map<string, CollectionOutcome>();
+  async execute(steamAccountIds: string[]): Promise<CollectionOutcome[]> {
+    const outcomes: CollectionOutcome[] = [];
     for (const steamAccountId of steamAccountIds) {
-      outcomes.set(steamAccountId, await this.collectOne(steamAccountId));
+      outcomes.push(await this.collectOne(steamAccountId));
     }
     return outcomes;
   }
 
   async collectOne(steamAccountId: string): Promise<CollectionOutcome> {
     const startedAt = Date.now();
-    const outcome = await this.collectWithLock(steamAccountId);
+    const outcome = await this.tryCollect(steamAccountId);
     this.logger.log({
       event: 'library_collection',
       steamAccountId,
@@ -40,19 +38,11 @@ export class CollectLibraries {
     return outcome;
   }
 
-  private async collectWithLock(steamAccountId: string): Promise<CollectionOutcome> {
+  private async tryCollect(steamAccountId: string): Promise<CollectionOutcome> {
     try {
-      const outcome = await this.lock.tryRun(steamAccountId, async () => {
-        try {
-          return await this.collect(steamAccountId);
-        } catch (error) {
-          return await this.recordFailure(steamAccountId, error);
-        }
-      });
-      return outcome ?? { kind: 'already_running' };
+      return await this.collect(steamAccountId);
     } catch (error) {
-      this.logFailure('collection_lock_failed', steamAccountId, error);
-      return { kind: 'error' };
+      return this.recordFailure(steamAccountId, error);
     }
   }
 

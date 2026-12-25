@@ -111,35 +111,16 @@ describe('snapshots', () => {
   });
 });
 
-describe('locking', () => {
-  test('one account is never collected twice at the same time', async () => {
+describe('concurrent collections', () => {
+  test('of the same account leave one complete snapshot', async () => {
     const { id } = await accounts.findOrCreate(ALICE);
-    app.steam.owns(ALICE, game(10, 1));
-    const started = Promise.withResolvers<void>();
-    const finish = Promise.withResolvers<void>();
-    app.steam.onLibraryRequest = () => {
-      started.resolve();
-      return finish.promise;
-    };
-
-    const first = collect.collectOne(id);
-    await started.promise;
-    expect(await collect.collectOne(id)).toEqual({ kind: 'already_running' });
-    finish.resolve();
-
-    expect(await first).toEqual({ kind: 'success', gameCount: 1 });
-    expect(app.steam.requestedLibraries).toEqual([ALICE]);
-    expect(await collect.collectOne(id)).toEqual({ kind: 'success', gameCount: 1 });
+    app.steam.owns(ALICE, game(10, 1), game(20, 2));
+    const outcomes = await Promise.all(Array.from({ length: 5 }, () => collect.collectOne(id)));
+    expect(outcomes).toEqual(Array(5).fill({ kind: 'success', gameCount: 2 }));
+    expect(await snapshotRows(id)).toMatchObject([{ appid: 10 }, { appid: 20 }]);
   });
 
-  test('a failed collection releases its lock', async () => {
-    const { id } = await accounts.findOrCreate(ALICE);
-    app.steam.fails(ALICE);
-    await collect.collectOne(id);
-    expect(await collect.collectOne(id)).toEqual({ kind: 'error' });
-  });
-
-  test('accounts that share games can be collected in parallel', async () => {
+  test('of accounts that share games do not block each other', async () => {
     const ids: string[] = [];
     const shared = Array.from({ length: 300 }, (_, index) => game(index + 1, 1));
     for (const [index, steamId] of [ALICE, BOB, CAROL].entries()) {
@@ -191,7 +172,7 @@ describe('daily collection', () => {
     app.steam.requestedLibraries.length = 0;
     const report = await app.runDailyCollection();
     expect(app.steam.requestedLibraries).toEqual([ALICE, BOB, CAROL]);
-    expect(report).toMatchObject({ attempted: 3, successful: 1, unavailable: 1, errors: 1 });
+    expect(report).toMatchObject({ selected: 3, successful: 1, unavailable: 1, errors: 1 });
     expect(exitCodeFor(report)).toBe(1);
   });
 

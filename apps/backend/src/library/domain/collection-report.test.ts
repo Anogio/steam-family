@@ -20,7 +20,6 @@ test('reports counts, rate and a failing exit code', () => {
       'Daily collection completed',
       '',
       'Accounts selected:        48',
-      'Accounts attempted:       48',
       'Successful:               39',
       'Private/unavailable:      7',
       'Unexpected errors:        2',
@@ -34,12 +33,7 @@ test('unavailable libraries alone do not fail the run', () => {
   expect(exitCodeFor(summarizeCollection([{ kind: 'unavailable' }]))).toBe(0);
 });
 
-test('leaves accounts skipped because of a lock out of the rate', () => {
-  const report = summarizeCollection([{ kind: 'unavailable' }, { kind: 'already_running' }]);
-  expect(report).toMatchObject({ selected: 2, attempted: 1, unavailableRate: 100 });
-});
-
-test('has no rate when nothing was attempted', () => {
+test('has no rate without accounts', () => {
   const report = summarizeCollection([]);
   expect(report.unavailableRate).toBeNull();
   expect(formatReport(report)).toContain('Private/unavailable rate: n/a');

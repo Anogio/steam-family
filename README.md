@@ -53,7 +53,6 @@ Integration tests create their own databases and never touch your development da
   member. Adding a member or creating a family calls it in the background, and only if the account
   has no successful collection from the last 24 hours.
 - A background collection lives in the API process. If the process stops, the daily worker catches up.
-- A PostgreSQL advisory lock stops two processes from collecting the same account at once.
 - Each account has at most one snapshot per UTC day. A successful collection replaces that day's
   snapshot in one transaction. A failed one changes nothing.
 - The family library is computed from each current member's latest snapshot.

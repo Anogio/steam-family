@@ -1,7 +1,7 @@
 import { type BeforeApplicationShutdown, Injectable } from '@nestjs/common';
 import { CollectLibraries } from './collect-libraries.ts';
 
-/** Below the size of the lock pool, so that a large family never times out waiting for a lock. */
+/** A large family must not take every database connection. */
 const MAX_CONCURRENT_COLLECTIONS = 4;
 
 /**
