@@ -1,9 +1,13 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
 import { ZodPipe } from '../../shared/validation.ts';
-import { type FriendList, SteamDirectory } from '../application/steam-directory.ts';
+import {
+  type FriendList,
+  type LibraryAvailability,
+  SteamDirectory,
+} from '../application/steam-directory.ts';
 import type { SteamProfile } from '../application/steam-gateway.ts';
 
 const referencePipe = new ZodPipe(
@@ -22,5 +26,10 @@ export class SteamDirectoryController {
   @Get('profile')
   profile(@Query('reference', referencePipe) reference: string): Promise<SteamProfile> {
     return this.directory.find(reference);
+  }
+
+  @Get('accounts/:steamId64/library-availability')
+  libraryAvailability(@Param('steamId64') steamId64: string): Promise<LibraryAvailability> {
+    return this.directory.getLibraryAvailability(steamId64);
   }
 }

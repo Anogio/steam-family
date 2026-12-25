@@ -6,10 +6,15 @@ import {
   UnavailableError,
 } from '../../shared/errors.ts';
 import { type AccountReference, parseAccountReference } from '../domain/account-reference.ts';
+import { isSteamId64 } from '../domain/steam-id.ts';
 import { SteamAccountsRepository } from '../infrastructure/steam-accounts.repository.ts';
 import { SteamGateway, type SteamProfile } from './steam-gateway.ts';
 
 export type FriendList = { kind: 'available'; friends: SteamProfile[] } | { kind: 'unavailable' };
+
+export interface LibraryAvailability {
+  kind: 'available' | 'unavailable';
+}
 
 /** Finds accounts to add to a family. Steam offers no search by display name. */
 @Injectable()
@@ -48,6 +53,15 @@ export class SteamDirectory {
       throw new NotFoundError('STEAM_ACCOUNT_NOT_FOUND', 'No Steam account matches this');
     }
     return profile;
+  }
+
+  /** Asks Steam every time, because owners change their privacy settings. */
+  async getLibraryAvailability(steamId64: string): Promise<LibraryAvailability> {
+    if (!isSteamId64(steamId64)) {
+      throw new InvalidInputError('INVALID_STEAM_ID', 'Enter a valid SteamID64');
+    }
+    const { kind } = await this.askSteam(() => this.steam.getOwnedGames(steamId64));
+    return { kind };
   }
 
   private async fetchProfile(reference: AccountReference): Promise<SteamProfile | undefined> {
