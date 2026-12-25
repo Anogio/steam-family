@@ -59,7 +59,6 @@ Private libraries were also checked against the real Steam API, with accounts th
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.
-- Railway deploys a push to `main` even if CI fails.
 
 ## Problems met during the work
 

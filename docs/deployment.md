@@ -13,8 +13,10 @@ The application runs on Railway, in the `steam-family` project. `.railway/railwa
 
 ## Releasing
 
-Pushing to `main` deploys the services whose files changed. Railway does not wait for the GitHub
-Actions checks.
+Pushing to `main` deploys `web`, `backend` and `worker` once the GitHub Actions checks of that commit
+pass. Until then the deployments are `WAITING`. If the checks fail or are cancelled, Railway skips the
+commit and the previous version keeps running. The next commit that passes also brings the skipped
+changes.
 
 The backend applies pending migrations before each deployment. If a migration fails, Railway cancels
 the deployment and the previous version keeps running. The services deploy independently, so a

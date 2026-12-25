@@ -1,13 +1,16 @@
 import { defineRailway, github, postgres, preserve, project, service } from 'railway/iac';
 
-const source = github('Anogio/steam-family', { branch: 'main' });
+// `checkSuites` makes Railway wait for GitHub Actions, and skip the commit if they fail.
+const source = github('Anogio/steam-family', { branch: 'main', checkSuites: true });
 
-const sharedPaths = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.dockerignore'];
+// Watch patterns could skip a service whose changes came with an earlier commit that failed its checks.
+// The empty list is explicit because Railway keeps the previous patterns when the key is absent.
+const watchPatterns: string[] = [];
 
 const backendImage = {
   builder: 'DOCKERFILE' as const,
   dockerfilePath: 'apps/backend/Dockerfile',
-  watchPatterns: ['apps/backend/**', ...sharedPaths],
+  watchPatterns,
 };
 
 // The API must stay a subdomain of the frontend, so that both receive the session cookie.
@@ -56,7 +59,7 @@ export default defineRailway(() => {
     build: {
       builder: 'DOCKERFILE',
       dockerfilePath: 'apps/web/Dockerfile',
-      watchPatterns: ['apps/web/**', ...sharedPaths],
+      watchPatterns,
     },
     healthcheck: '/',
     healthcheckTimeout: 60,
