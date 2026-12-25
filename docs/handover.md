@@ -40,7 +40,8 @@ tests with a fake Steam.
   users share the quota of one Steam key.
 - The browser calls the API directly, on a subdomain of the frontend, so that they can share the
   session cookie.
-- The creator's own library is collected when a family is created.
+- People can be picked while creating a family. Everyone joins at once, then their libraries are
+  collected together, four at a time. The creator's own library is included.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
 - Snapshot rows use a composite primary key instead of a separate id.

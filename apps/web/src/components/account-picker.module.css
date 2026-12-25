@@ -1,0 +1,30 @@
+.results {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.4rem 0.75rem;
+}
+
+.result + .result {
+  border-top: 1px solid var(--line);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lookup {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}

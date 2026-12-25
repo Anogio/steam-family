@@ -1,0 +1,42 @@
+.form {
+  display: grid;
+  gap: 2rem;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.4rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.remove {
+  width: 2rem;
+  height: 2rem;
+  margin-right: -0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.remove:hover {
+  background: var(--line);
+}

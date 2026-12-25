@@ -14,11 +14,11 @@ export default async function NewFamilyPage() {
     <main className={styles.main}>
       <h1>Create a family</h1>
       <p className={styles.lead}>
-        You join it as {user.displayName ?? 'its first member'}. After that you can add other Steam
-        accounts, even if their owners have never signed in here.
+        Pick the people whose games you want to see together. They don’t need to have signed in
+        here, and you can add or remove people later.
       </p>
       <div className={styles.wide}>
-        <CreateFamilyForm />
+        <CreateFamilyForm user={user} />
       </div>
       {firstFamily && (
         <Link href={`/families/${firstFamily.id}`} className={ui.hint}>

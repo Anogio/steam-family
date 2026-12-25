@@ -1,0 +1,189 @@
+'use client';
+
+import { type ChangeEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import type { FriendList, SteamProfile } from '@/lib/api-types';
+import { ApiError, callApi } from '@/lib/client-api';
+import { filterProfiles, isExactReference } from '@/lib/steam-search';
+import { useAction } from '@/lib/use-action';
+import styles from './account-picker.module.css';
+import { Avatar } from './avatar';
+import ui from './ui.module.css';
+
+type Friends = FriendList | { kind: 'loading' } | { kind: 'failed' };
+
+type Lookup =
+  | { kind: 'searching' }
+  | { kind: 'found'; profile: SteamProfile }
+  | { kind: 'failed'; message: string };
+
+interface AccountPickerProps {
+  /** SteamID64s that cannot be picked, because they already are. */
+  pickedIds: ReadonlySet<string>;
+  pickedLabel: string;
+  onPick: (profile: SteamProfile) => void | Promise<void>;
+}
+
+/** Contains no form element, so that it can be part of one. */
+export function AccountPicker({ pickedIds, pickedLabel, onPick }: AccountPickerProps) {
+  const friends = useFriends();
+  const [search, setSearch] = useState('');
+  const { lookup, lookUp, clearLookup } = useLookup();
+  const [pickingId, setPickingId] = useState<string | null>(null);
+  const { pending, error, run } = useAction();
+  const id = useId();
+
+  const text = search.trim();
+  const isExact = isExactReference(text);
+  const matches =
+    friends.kind === 'available' && !isExact ? filterProfiles(friends.friends, text) : [];
+  const shown = lookup?.kind === 'found' ? [lookup.profile] : matches;
+  const canLookUp = text !== '' && shown.length === 0 && (isExact || friends.kind !== 'loading');
+
+  function changeSearch(event: ChangeEvent<HTMLInputElement>) {
+    const { value } = event.target;
+    setSearch(value);
+    clearLookup();
+    const { inputType } = event.nativeEvent as InputEvent;
+    if (inputType === 'insertFromPaste' && isExactReference(value)) void lookUp(value);
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    // Enter would submit the surrounding form.
+    event.preventDefault();
+    if (canLookUp) void lookUp(text);
+  }
+
+  function pick(profile: SteamProfile) {
+    setPickingId(profile.steamId64);
+    void run(async () => {
+      await onPick(profile);
+      setSearch('');
+      clearLookup();
+    });
+  }
+
+  return (
+    <div className={ui.field}>
+      <label htmlFor={id} className={ui.label}>
+        Friend’s name or profile link
+      </label>
+      <input
+        id={id}
+        className={ui.input}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="Name or steamcommunity.com/id/…"
+        aria-describedby={`${id}-hint`}
+        value={search}
+        onChange={changeSearch}
+        onKeyDown={handleKey}
+      />
+      <p id={`${id}-hint`} className={ui.hint}>
+        {describeFriends(friends)}
+      </p>
+
+      {shown.length > 0 && (
+        <ul className={styles.results} aria-label="Steam accounts">
+          {shown.map((profile) => (
+            <li key={profile.steamId64} className={styles.result}>
+              <Avatar url={profile.avatarUrl} name={profile.displayName} size={32} />
+              <span className={styles.name}>{profile.displayName}</span>
+              {pickedIds.has(profile.steamId64) ? (
+                <span className={ui.hint}>{pickedLabel}</span>
+              ) : (
+                <button
+                  type="button"
+                  className={ui.button}
+                  disabled={pending}
+                  aria-label={`Add ${profile.displayName}`}
+                  onClick={() => pick(profile)}
+                >
+                  {pending && pickingId === profile.steamId64 ? 'Adding…' : 'Add'}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canLookUp && (
+        <div className={styles.lookup}>
+          {!isExact && !lookup && friends.kind === 'available' && (
+            <p>None of your Steam friends matches. Is it a custom URL name?</p>
+          )}
+          <button
+            type="button"
+            className={ui.button}
+            disabled={lookup?.kind === 'searching'}
+            onClick={() => lookUp(text)}
+          >
+            {lookup?.kind === 'searching' ? 'Looking up…' : 'Look up on Steam'}
+          </button>
+        </div>
+      )}
+
+      {lookup?.kind === 'failed' && (
+        <p role="alert" className={ui.error}>
+          {lookup.message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={ui.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function useFriends(): Friends {
+  const [friends, setFriends] = useState<Friends>({ kind: 'loading' });
+  useEffect(() => {
+    callApi<FriendList>('GET', '/steam/friends').then(setFriends, () =>
+      setFriends({ kind: 'failed' }),
+    );
+  }, []);
+  return friends;
+}
+
+function useLookup() {
+  const [lookup, setLookup] = useState<Lookup | null>(null);
+  // An answer that arrives after the text changed must not show the wrong account.
+  const latest = useRef(0);
+
+  async function lookUp(reference: string): Promise<void> {
+    const current = ++latest.current;
+    setLookup({ kind: 'searching' });
+    let answer: Lookup;
+    try {
+      const query = new URLSearchParams({ reference });
+      const profile = await callApi<SteamProfile>('GET', `/steam/profile?${query}`);
+      answer = { kind: 'found', profile };
+    } catch (cause) {
+      const message =
+        cause instanceof ApiError ? cause.message : 'Something went wrong. Try again.';
+      answer = { kind: 'failed', message };
+    }
+    if (current === latest.current) setLookup(answer);
+  }
+
+  function clearLookup() {
+    latest.current++;
+    setLookup(null);
+  }
+
+  return { lookup, lookUp, clearLookup };
+}
+
+function describeFriends(friends: Friends): string {
+  switch (friends.kind) {
+    case 'loading':
+      return 'Loading your Steam friends…';
+    case 'failed':
+      return 'Your Steam friends could not be loaded. You can still paste a profile link.';
+    case 'unavailable':
+      return 'Your Steam friend list is private, so paste a profile link. To pick from your friends, make the list public in Steam’s privacy settings.';
+    case 'available':
+      return 'Not in your Steam friends? Open their Steam profile and paste its link here.';
+  }
+}
