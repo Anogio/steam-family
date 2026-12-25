@@ -1,7 +1,7 @@
 import type { Game, Member, Tag } from './api-types';
 import { formatDate, pluralize } from './format';
 
-export type SortOrder = 'playtime_desc' | 'playtime_asc' | 'name_asc';
+export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
 
 export interface LibraryFilter {
   search: string;
@@ -20,8 +20,13 @@ export interface GameGroup {
 
 const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
+const byPlaytime = (a: Game, b: Game) =>
+  b.playtimeForever - a.playtimeForever || byName.compare(a.name, b.name);
+
 const comparators: Record<SortOrder, (a: Game, b: Game) => number> = {
-  playtime_desc: (a, b) => b.playtimeForever - a.playtimeForever || byName.compare(a.name, b.name),
+  playtime_desc: byPlaytime,
+  recent_playtime_desc: (a, b) =>
+    (b.playtime2weeks ?? 0) - (a.playtime2weeks ?? 0) || byPlaytime(a, b),
   playtime_asc: (a, b) => a.playtimeForever - b.playtimeForever || byName.compare(a.name, b.name),
   name_asc: (a, b) => byName.compare(a.name, b.name),
 };

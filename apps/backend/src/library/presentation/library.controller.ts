@@ -10,7 +10,9 @@ import {
 
 const libraryQuerySchema = z.object({
   sort: z
-    .enum(['playtime_desc', 'playtime_asc', 'name_asc'], { error: 'Unknown sort order' })
+    .enum(['playtime_desc', 'recent_playtime_desc', 'playtime_asc', 'name_asc'], {
+      error: 'Unknown sort order',
+    })
     .default('playtime_desc'),
   /** Comma-separated tag IDs. */
   tags: z

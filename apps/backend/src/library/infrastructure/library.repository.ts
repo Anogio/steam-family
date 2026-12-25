@@ -44,7 +44,7 @@ export interface GameRecord {
   tagIds: string[];
 }
 
-export type LibrarySort = 'playtime_desc' | 'playtime_asc' | 'name_asc';
+export type LibrarySort = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
 
 export interface LibraryQuery {
   sort: LibrarySort;
@@ -55,6 +55,7 @@ export interface LibraryQuery {
 
 const ORDER_BY: Record<LibrarySort, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, g.appid`,
+  recent_playtime_desc: sql`"playtime2weeks" DESC NULLS LAST, "playtimeForever" DESC, g.appid`,
   playtime_asc: sql`"playtimeForever" ASC, g.appid`,
   name_asc: sql`lower(g.name) ASC NULLS LAST, g.appid`,
 };

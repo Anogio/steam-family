@@ -64,6 +64,7 @@ describe('aggregation', () => {
 
   test('sorts as requested and rejects unknown orders', async () => {
     const sorted = async (sort: string) => client.get(`${path}/library?sort=${sort}`);
+    expect(appids((await sorted('recent_playtime_desc')).body)).toEqual([10, 30, 20]);
     expect(appids((await sorted('playtime_asc')).body)).toEqual([20, 10, 30]);
     expect(appids((await sorted('name_asc')).body)).toEqual([10, 20, 30]);
     expect((await sorted('random')).status).toBe(400);

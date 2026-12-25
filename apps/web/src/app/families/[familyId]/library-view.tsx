@@ -164,6 +164,7 @@ export function LibraryView({
               onChange={(event) => setSort(event.target.value as SortOrder)}
             >
               <option value="playtime_desc">Most played</option>
+              <option value="recent_playtime_desc">Most played recently</option>
               <option value="playtime_asc">Least played</option>
               <option value="name_asc">Name</option>
             </select>

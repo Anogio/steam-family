@@ -24,6 +24,18 @@ const names = (list: Game[]) => list.map((item) => item.name);
 
 describe('filterGames', () => {
   const all = { search: '', tagIds: [], unplayedBy: null, sort: 'playtime_desc' } as const;
+
+  test('sorts by the playtime of the last two weeks, then by total playtime', () => {
+    const played = [
+      game(1, 'Old favorite', 900),
+      game(2, 'Never', 0),
+      { ...game(3, 'New', 40), playtime2weeks: 40 },
+      { ...game(4, 'Classic', 500), playtime2weeks: 60 },
+    ];
+    const sorted = filterGames(played, { ...all, tagIds: [], sort: 'recent_playtime_desc' });
+    expect(sorted.map((item) => item.appid)).toEqual([4, 3, 1, 2]);
+  });
+
   test('sorts by playtime, then by name', () => {
     expect(names(filterGames(games, { ...all, tagIds: [] }))).toEqual([
       'Among Us',
