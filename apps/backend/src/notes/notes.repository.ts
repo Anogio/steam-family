@@ -11,7 +11,7 @@ export interface NoteKey {
 
 export interface NoteContent {
   text: string;
-  thumbsUp: boolean;
+  grade: number;
 }
 
 @Injectable()

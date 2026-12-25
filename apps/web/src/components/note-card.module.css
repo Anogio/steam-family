@@ -18,17 +18,10 @@
   font-weight: 600;
 }
 
-.up,
-.down {
-  display: inline-flex;
-}
-
-.up {
+.grade {
   color: var(--accent);
-}
-
-.down {
-  color: var(--danger);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
 }
 
 .text {

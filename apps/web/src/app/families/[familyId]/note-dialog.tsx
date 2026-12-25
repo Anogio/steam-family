@@ -3,13 +3,13 @@
 import type { Game, Note } from '@steam-family/api-types';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
-import { ThumbIcon } from '@/components/thumb-icon';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import styles from './library.module.css';
 
 const MAX_LENGTH = 500;
+const GRADES = Array.from({ length: 11 }, (_, grade) => grade);
 
 interface NoteDialogProps {
   familyId: string;
@@ -22,7 +22,7 @@ interface NoteDialogProps {
 
 export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDialogProps) {
   const [text, setText] = useState(note?.text ?? '');
-  const [thumbsUp, setThumbsUp] = useState(note?.thumbsUp);
+  const [grade, setGrade] = useState(note?.grade);
   const { pending, error, run } = useAction();
   const form = useRef<HTMLFormElement>(null);
   const textId = useId();
@@ -35,7 +35,7 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
   function submit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      await callApi('PUT', path, { text, thumbsUp });
+      await callApi('PUT', path, { text, grade });
       onChange();
       close();
     });
@@ -52,21 +52,22 @@ export function NoteDialog({ familyId, game, note, onChange, onClose }: NoteDial
   return (
     <Dialog title={`Your note on ${game.name}`} onClose={onClose}>
       <form ref={form} onSubmit={submit} className={styles.noteForm}>
-        <fieldset className={styles.chips}>
-          <legend className={ui.visuallyHidden}>Would you recommend it?</legend>
-          {[true, false].map((up) => (
-            <label key={String(up)} className={styles.thumb}>
-              <input
-                type="radio"
-                name="thumbsUp"
-                required
-                checked={thumbsUp === up}
-                onChange={() => setThumbsUp(up)}
-              />
-              <ThumbIcon up={up} />
-              {up ? 'Thumbs up' : 'Thumbs down'}
-            </label>
-          ))}
+        <fieldset className={styles.gradeField}>
+          <legend className={ui.label}>Grade out of 10</legend>
+          <div className={styles.grades}>
+            {GRADES.map((choice) => (
+              <label key={choice} className={styles.grade}>
+                <input
+                  type="radio"
+                  name="grade"
+                  required
+                  checked={grade === choice}
+                  onChange={() => setGrade(choice)}
+                />
+                {choice}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <div className={ui.field}>
           <label htmlFor={textId} className={ui.label}>

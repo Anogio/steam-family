@@ -97,7 +97,8 @@ export interface Note {
   /** Possibly someone who has left the family since. */
   author: AccountSummary;
   text: string;
-  thumbsUp: boolean;
+  /** From 0 to 10. */
+  grade: number;
   createdAt: string;
 }
 

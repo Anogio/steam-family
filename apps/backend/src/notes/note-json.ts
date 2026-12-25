@@ -14,6 +14,6 @@ export const NOTE_JSON = sql`json_build_object(
   'id', n.id,
   'author', ${ACCOUNT_JSON},
   'text', n.text,
-  'thumbsUp', n.thumbs_up,
+  'grade', n.grade,
   'createdAt', ${isoTimestamp(sql`n.created_at`)}
 )`;

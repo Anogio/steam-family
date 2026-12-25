@@ -17,6 +17,8 @@ import { AppError } from '../shared/errors.ts';
 import { appidPipe, storableText, ZodPipe } from '../shared/validation.ts';
 import { NotesRepository } from './notes.repository.ts';
 
+const GRADE_ERROR = 'Choose a grade from 0 to 10';
+
 const noteSchema = z.object(
   {
     text: storableText('Write something first').pipe(
@@ -26,7 +28,7 @@ const noteSchema = z.object(
         .min(1, 'Write something first')
         .max(500, 'Notes must be 500 characters or fewer'),
     ),
-    thumbsUp: z.boolean({ error: 'Choose thumbs up or thumbs down' }),
+    grade: z.int(GRADE_ERROR).min(0, GRADE_ERROR).max(10, GRADE_ERROR),
   },
   { error: 'Write something first' },
 );
@@ -53,7 +55,7 @@ export class NotesController {
     }
     await this.notes.save(
       { familyId, appid, authorSteamAccountId: user.steamAccountId },
-      { text: body.text, thumbsUp: body.thumbsUp },
+      { text: body.text, grade: body.grade },
     );
   }
 

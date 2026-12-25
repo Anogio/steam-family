@@ -69,7 +69,7 @@ Integration tests create their own databases and never touch your development da
 - The search, filters and sort are kept in the address, so the back button, a reload and a shared link
   show the same games.
 - "Unplayed by me" includes games that only other members own.
-- Members can write one note per game, with a thumbs up or down. Notes belong to the family, and stay
+- Members can write one note per game, with a grade from 0 to 10. Notes belong to the family, and stay
   when their author leaves.
 - The library has two views, "Games" and "New". "New" lists notes and the games that are new to the
   family, newest first. A game is new when every member who owns or owned it got it after joining.

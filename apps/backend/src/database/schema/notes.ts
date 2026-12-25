@@ -1,13 +1,5 @@
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  unique,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { families } from './families.ts';
 import { games } from './games.ts';
 import { steamAccounts } from './steam-accounts.ts';
@@ -27,11 +19,13 @@ export const gameNotes = pgTable(
       .notNull()
       .references(() => steamAccounts.id),
     text: text().notNull(),
-    thumbsUp: boolean('thumbs_up').notNull(),
+    /** Out of ten. */
+    grade: integer().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     unique().on(table.familyId, table.appid, table.authorSteamAccountId),
     index().on(table.familyId, table.createdAt),
+    check('game_notes_grade_range', sql`${table.grade} BETWEEN 0 AND 10`),
   ],
 );

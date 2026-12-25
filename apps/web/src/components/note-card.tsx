@@ -4,7 +4,6 @@ import { formatDate } from '@/lib/format';
 import { memberName } from '@/lib/library';
 import { Avatar } from './avatar';
 import styles from './note-card.module.css';
-import { ThumbIcon } from './thumb-icon';
 import ui from './ui.module.css';
 
 interface NoteCardProps {
@@ -20,10 +19,7 @@ export function NoteCard({ note, actions }: NoteCardProps) {
       <header className={styles.header}>
         <Avatar url={note.author.avatarUrl} name={author} size={24} />
         <span className={styles.author}>{author}</span>
-        <span className={note.thumbsUp ? styles.up : styles.down}>
-          <ThumbIcon up={note.thumbsUp} />
-          <span className={ui.visuallyHidden}>{note.thumbsUp ? 'Thumbs up' : 'Thumbs down'}</span>
-        </span>
+        <span className={styles.grade}>{note.grade}/10</span>
         <time dateTime={note.createdAt} className={ui.hint}>
           {formatDate(note.createdAt)}
         </time>

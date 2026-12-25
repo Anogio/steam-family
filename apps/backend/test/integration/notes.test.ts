@@ -20,8 +20,8 @@ beforeEach(async () => {
   await app.addMember(alice, path, BOB);
 });
 
-const write = (client: ApiClient, appid: number, text: string, thumbsUp = true) =>
-  client.put(`${path}/games/${appid}/note`, { text, thumbsUp });
+const write = (client: ApiClient, appid: number, text: string, grade = 9) =>
+  client.put(`${path}/games/${appid}/note`, { text, grade });
 const news = async (familyPath = path) => (await alice.get(`${familyPath}/news`)).body;
 const gameNotes = async (appid: number) => (await alice.get(`${path}/library/${appid}`)).body.notes;
 
@@ -31,7 +31,7 @@ test('a note shows its author, on the game and in the news', async () => {
     id: expect.any(String),
     author: { steamId64: BOB, displayName: 'Player 802', avatarUrl: null },
     text: 'Great co-op\nwith friends',
-    thumbsUp: true,
+    grade: 9,
     createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
   };
   expect(await gameNotes(10)).toMatchObject([note]);
@@ -43,20 +43,17 @@ test('a note shows its author, on the game and in the news', async () => {
 
 test('each member has one note per game, which only they can change', async () => {
   await write(bob, 10, 'First');
-  await write(alice, 10, 'Mine', false);
-  await write(bob, 10, 'Second', false);
+  await write(alice, 10, 'Mine', 0);
+  await write(bob, 10, 'Second', 10);
   const texts = async () =>
-    (await gameNotes(10)).map((note: { text: string; thumbsUp: boolean }) => [
-      note.text,
-      note.thumbsUp,
-    ]);
+    (await gameNotes(10)).map((note: { text: string; grade: number }) => [note.text, note.grade]);
   expect(await texts()).toEqual([
-    ['Mine', false],
-    ['Second', false],
+    ['Mine', 0],
+    ['Second', 10],
   ]);
   expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
   expect((await alice.delete(`${path}/games/10/note`)).status).toBe(204);
-  expect(await texts()).toEqual([['Second', false]]);
+  expect(await texts()).toEqual([['Second', 10]]);
 });
 
 test('the library can show only games with notes', async () => {
@@ -69,12 +66,15 @@ test('rejects incomplete notes and unknown games', async () => {
   const url = `${path}/games/10/note`;
   for (const body of [
     undefined,
-    { text: 'No thumb' },
-    { thumbsUp: true },
-    { text: '  \n', thumbsUp: true },
-    { text: '\0', thumbsUp: true },
-    { text: 'x'.repeat(501), thumbsUp: true },
-    { text: 'Hi', thumbsUp: 'yes' },
+    { text: 'No grade' },
+    { grade: 9 },
+    { text: '  \n', grade: 9 },
+    { text: '\0', grade: 9 },
+    { text: 'x'.repeat(501), grade: 9 },
+    { text: 'Hi', grade: '9' },
+    { text: 'Hi', grade: 7.5 },
+    { text: 'Hi', grade: -1 },
+    { text: 'Hi', grade: 11 },
   ]) {
     expect((await alice.put(url, body)).status).toBe(400);
   }

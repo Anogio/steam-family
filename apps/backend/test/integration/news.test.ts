@@ -133,9 +133,9 @@ test('mixes notes and added games, newest first, 20 at a time', async () => {
   app.steam.owns(CAROL, ...appids.map((appid) => game(appid, 1)));
   await app.addMember(alice, path, CAROL);
   for (const appid of appids) {
-    await alice.put(`${path}/games/${appid}/note`, { text: `Note ${appid}`, thumbsUp: true });
+    await alice.put(`${path}/games/${appid}/note`, { text: `Note ${appid}`, grade: 9 });
   }
-  await alice.put(`${path}/games/100/note`, { text: 'Edits keep their place', thumbsUp: false });
+  await alice.put(`${path}/games/100/note`, { text: 'Edits keep their place', grade: 3 });
 
   const first = await news();
   const second = (await alice.get(`${path}/news?offset=20`)).body;
