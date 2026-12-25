@@ -61,6 +61,7 @@ export function LibraryView({
     () => filterGames(games, { search, tagIds: selectedTagIds, unplayedBy, sort }),
     [games, search, selectedTagIds, unplayedBy, sort],
   );
+  const isFiltered = search.trim() !== '' || selectedTagIds.length > 0 || unplayedBy !== null;
   const colors = useMemo(
     () =>
       new Map(
@@ -82,6 +83,12 @@ export function LibraryView({
     setSelectedTagIds((current) =>
       current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
     );
+  }
+
+  function clearFilters() {
+    setSearch('');
+    setSelectedTagIds([]);
+    setOnlyUnplayed(false);
   }
 
   async function setAssigned(appid: number, tagId: string, assigned: boolean) {
@@ -148,7 +155,7 @@ export function LibraryView({
         />
       ) : (
         <>
-          <div className={styles.controls}>
+          <div className={styles.filters}>
             <input
               type="search"
               className={`${ui.input} ${styles.search}`}
@@ -157,6 +164,61 @@ export function LibraryView({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+            <fieldset className={styles.chips}>
+              <legend className={ui.visuallyHidden}>Show only games that match all of these</legend>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={unplayedBy !== null}
+                disabled={!canFilterUnplayed}
+                onClick={() => setOnlyUnplayed(!onlyUnplayed)}
+              >
+                Unplayed by me
+              </button>
+              {!canFilterUnplayed && <span className={ui.hint}>Your playtime is not shared</span>}
+              {tags.length > 0 && <span className={styles.divider} aria-hidden="true" />}
+              {tags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={selectedTagIds.includes(tag.id)}
+                  onClick={() => toggleFilter(tag.id)}
+                >
+                  {tag.name}
+                </button>
+              ))}
+            </fieldset>
+          </div>
+
+          <div className={styles.display}>
+            <div className={styles.results}>
+              <p className={styles.resultCount} aria-live="polite">
+                {isFiltered
+                  ? `${visibleGames.length} of ${pluralize(games.length, 'game')}`
+                  : pluralize(games.length, 'game')}
+              </p>
+              {isFiltered && (
+                <button
+                  type="button"
+                  className={styles.editTags}
+                  aria-label="Clear search and filters"
+                  onClick={clearFilters}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            {tags.length > 0 && (
+              <label className={styles.toggle}>
+                <input
+                  type="checkbox"
+                  checked={grouped}
+                  onChange={(event) => setGrouped(event.target.checked)}
+                />
+                Group by tag
+              </label>
+            )}
             <select
               className={ui.input}
               aria-label="Sort by"
@@ -168,63 +230,7 @@ export function LibraryView({
               <option value="playtime_asc">Least played</option>
               <option value="name_asc">Name</option>
             </select>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={unplayedBy !== null}
-                disabled={!canFilterUnplayed}
-                onChange={(event) => setOnlyUnplayed(event.target.checked)}
-              />
-              <span>
-                Unplayed by me
-                {!canFilterUnplayed && (
-                  <span className={ui.hint}> (your playtime is not shared)</span>
-                )}
-              </span>
-            </label>
-            {tags.length > 0 && (
-              <label className={styles.toggle}>
-                <input
-                  type="checkbox"
-                  checked={grouped}
-                  onChange={(event) => setGrouped(event.target.checked)}
-                />
-                Group by tag
-              </label>
-            )}
           </div>
-
-          {tags.length > 0 && (
-            <fieldset className={styles.filters}>
-              <legend className={ui.hint}>Show games with all of these tags</legend>
-              {tags.map((tag) => (
-                <button
-                  key={tag.id}
-                  type="button"
-                  className={styles.filter}
-                  aria-pressed={selectedTagIds.includes(tag.id)}
-                  onClick={() => toggleFilter(tag.id)}
-                >
-                  {tag.name}
-                </button>
-              ))}
-              {selectedTagIds.length > 0 && (
-                <button
-                  type="button"
-                  className={styles.editTags}
-                  onClick={() => setSelectedTagIds([])}
-                >
-                  Clear
-                </button>
-              )}
-            </fieldset>
-          )}
-
-          <p className={ui.hint} aria-live="polite">
-            {visibleGames.length === games.length
-              ? pluralize(games.length, 'game')
-              : `${visibleGames.length} of ${pluralize(games.length, 'game')}`}
-          </p>
 
           {grouped ? (
             groupByTag(visibleGames, tags).map((group) => (
