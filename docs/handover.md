@@ -10,10 +10,7 @@ State on 2026-12-24. The application is deployed and running at
    real library.
 2. **Rotate the Steam API key**, then update it on both services. See
    [deployment.md](deployment.md#variables).
-3. **Decide who may sign in.** Any Steam user can currently sign in and create families, because the
-   specification does not restrict it. There is no allowlist and no rate limit, and all users share
-   the quota of one Steam key.
-4. **Turn on database backups** in Railway if you want them. This setup does not configure any.
+3. **Turn on database backups** in Railway if you want them. This setup does not configure any.
 
 ## Verified
 
@@ -40,6 +37,8 @@ private library against the real Steam API. Private libraries are covered by tes
 
 ## Decisions the specification left open
 
+- Any Steam user can sign in and create families. There is no allowlist and no rate limit, and all
+  users share the quota of one Steam key.
 - The browser reaches the API through the frontend, at `/api`. Railway domains cannot share cookies
   between services, and this also keeps the backend private.
 - The creator's own library is collected when a family is created.
