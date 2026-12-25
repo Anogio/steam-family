@@ -61,10 +61,15 @@ export interface Game {
 
 export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
 
-export interface Library {
-  /** Members whose library is unknown are listed here, so their absence below is explainable. */
-  members: Member[];
+/** Up to 100 of the games that match a request, in the requested order. */
+export interface GamePage {
   games: Game[];
+  /** Games that match the search and the filters, on every page. */
+  matchCount: number;
+  /** Games in the whole library. */
+  gameCount: number;
+  /** The most played game of the whole library, in minutes. */
+  longestPlaytime: number;
 }
 
 export interface Tag {

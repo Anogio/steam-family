@@ -1,11 +1,13 @@
-import { getCurrentUser, getLibrary, getTags } from '@/lib/server-api';
+import { DEFAULT_GAME_QUERY } from '@/lib/library';
+import { getCurrentUser, getGames, getMembers, getTags } from '@/lib/server-api';
 import { LibraryView } from './library-view';
 
 export default async function LibraryPage({ params }: PageProps<'/families/[familyId]'>) {
   const { familyId } = await params;
-  const [user, library, tags] = await Promise.all([
+  const [user, members, firstPage, tags] = await Promise.all([
     getCurrentUser(),
-    getLibrary(familyId),
+    getMembers(familyId),
+    getGames(familyId, DEFAULT_GAME_QUERY),
     getTags(familyId),
   ]);
   return (
@@ -13,8 +15,8 @@ export default async function LibraryPage({ params }: PageProps<'/families/[fami
       key={familyId}
       familyId={familyId}
       currentSteamAccountId={user.steamAccountId}
-      members={library.members}
-      initialGames={library.games}
+      members={members}
+      firstPage={firstPage}
       initialTags={tags}
     />
   );

@@ -64,6 +64,8 @@ Integration tests create their own databases and never touch your development da
 - It lists the games that a member owns or has played. Borrowed games count like any other playtime.
 - "Unplayed by me" includes games that only other members own.
 - Filtering by several tags shows the games that have all of them.
+- The API searches, filters, sorts and returns 100 games at a time. With "Group by tag", each group
+  is a list of its own, so a game with several tags appears in several groups.
 - Any Steam user can sign in and create families. Every member has the same rights. The last one cannot
   leave: they delete the family instead.
 - Snapshots of past days are kept, although nothing shows them yet. They grow by about one row per

@@ -1,8 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { Game, Library, Member, SortOrder } from '@steam-family/api-types';
+import type { Game, GamePage, Member } from '@steam-family/api-types';
 import { AppError } from '../../shared/errors.ts';
 import { deriveLibraryState } from '../domain/library-state.ts';
-import { type GameRecord, LibraryRepository } from '../infrastructure/library.repository.ts';
+import { type GameQuery, LibraryRepository } from '../infrastructure/library.repository.ts';
 
 @Injectable()
 export class GetFamilyLibrary {
@@ -16,30 +16,20 @@ export class GetFamilyLibrary {
     }));
   }
 
-  async getLibrary(
-    familyId: string,
-    options: { sort: SortOrder; tagIds: string[] },
-  ): Promise<Library> {
-    const [members, games] = await Promise.all([
-      this.listMembers(familyId),
-      this.library.listGames(familyId, options),
-    ]);
-    return { members, games: games.map(withDisplayName) };
+  findGames(familyId: string, query: GameQuery): Promise<GamePage> {
+    return this.library.findGames(familyId, query);
   }
 
   async getGame(familyId: string, appid: number): Promise<Game> {
-    const [game] = await this.library.listGames(familyId, {
-      sort: 'playtime_desc',
-      tagIds: [],
+    const { games } = await this.library.findGames(familyId, {
       appid,
+      sort: 'playtime_desc',
+      offset: 0,
     });
+    const [game] = games;
     if (!game) {
       throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found in this library');
     }
-    return withDisplayName(game);
+    return game;
   }
-}
-
-function withDisplayName(game: GameRecord): Game {
-  return { ...game, name: game.name ?? `App ${game.appid}` };
 }

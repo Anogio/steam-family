@@ -12,12 +12,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function callApi<T = void>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function callApi<T = void>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
       method,
       credentials: 'include',
+      signal,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -41,4 +47,10 @@ function parseError(text: string): ApiError {
     // The hosting platform can answer with plain text.
   }
   return new ApiError('Something went wrong. Try again in a moment.');
+}
+
+export function errorMessage(cause: unknown): string {
+  if (cause instanceof ApiError) return cause.message;
+  console.error(cause);
+  return 'Something went wrong. Try again.';
 }

@@ -77,9 +77,72 @@ describe('aggregation', () => {
   });
 });
 
+describe('finding games', () => {
+  const find = async (query: string) => (await client.get(`${path}/library?${query}`)).body;
+  const named = (appid: number, name: string, playtime = 0) => ({ ...game(appid, playtime), name });
+
+  test('searches names, whatever their case, and takes special characters literally', async () => {
+    app.steam.owns(ALICE, named(1, 'Portal 2'), named(2, '100% Orange Juice'), named(3, 'Zelda'));
+    await app.collect(aliceId);
+    expect(appids(await find('search=%20PORTAL%20'))).toEqual([1]);
+    expect(appids(await find('search=%25'))).toEqual([2]);
+    expect(await find('search=_')).toMatchObject({ games: [], matchCount: 0, gameCount: 5 });
+  });
+
+  test('keeps the games that the user never played, including games of others', async () => {
+    app.steam.owns(ALICE, game(10, 100), game(20, 0));
+    app.steam.borrows(ALICE, game(40, 5));
+    app.steam.owns(BOB, game(20, 7), game(30, 500), game(40, 0));
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    expect(appids(await find('unplayedByMe=true'))).toEqual([30, 20]);
+    expect(appids(await find('unplayedByMe=true&search=20'))).toEqual([20]);
+    expect((await client.get(`${path}/library?unplayedByMe=maybe`)).status).toBe(400);
+  });
+
+  test('orders names naturally, and uses them to break ties', async () => {
+    app.steam.owns(ALICE, named(1, 'Portal 10'), named(2, 'portal 2'), named(3, 'Among Us'));
+    app.steam.owns(BOB);
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    for (const sort of ['name_asc', 'playtime_desc', 'recent_playtime_desc', 'playtime_asc']) {
+      expect(appids(await find(`sort=${sort}`))).toEqual([3, 2, 1]);
+    }
+  });
+
+  test('returns 100 games at a time, with counts of all pages', async () => {
+    const games = Array.from({ length: 230 }, (_, index) => game(1000 + index, index % 7));
+    app.steam.owns(ALICE, ...games);
+    app.steam.owns(BOB, game(5000, 90));
+    await app.collect(aliceId);
+    await app.collect(bobId);
+
+    const pages = [];
+    for (const offset of [0, 100, 200, 300]) {
+      pages.push(await find(`search=Game%201&offset=${offset}`));
+    }
+    expect(pages.map((page) => page.games.length)).toEqual([100, 100, 30, 0]);
+    expect(new Set(pages.flatMap(appids)).size).toBe(230);
+    for (const page of pages) {
+      expect(page).toMatchObject({ matchCount: 230, gameCount: 231, longestPlaytime: 90 });
+    }
+    for (const offset of ['-1', '1.5', 'x']) {
+      expect((await client.get(`${path}/library?offset=${offset}`)).status).toBe(400);
+    }
+  });
+
+  test('an empty library has no games and no playtime', async () => {
+    app.steam.owns(ALICE);
+    app.steam.owns(BOB);
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0, longestPlaytime: 0 });
+  });
+});
+
 describe('borrowed games', () => {
   const memberSnapshot = async (id: string) =>
-    (await client.get(`${path}/library`)).body.members.find(
+    (await client.get(`${path}/members`)).body.find(
       (member: { steamAccountId: string }) => member.steamAccountId === id,
     ).snapshot;
 
@@ -104,7 +167,7 @@ describe('borrowed games', () => {
 
 describe('unknown is not zero', () => {
   const member = async (id: string) =>
-    (await client.get(`${path}/library`)).body.members.find(
+    (await client.get(`${path}/members`)).body.find(
       (candidate: { steamAccountId: string }) => candidate.steamAccountId === id,
     );
 
@@ -112,8 +175,8 @@ describe('unknown is not zero', () => {
     const carol = await app.signIn(CAROL);
     app.steam.isPrivate(CAROL);
     path = `/families/${(await carol.post('/families', { name: 'Other' })).body.id}`;
-    const { body } = await carol.get(`${path}/library`);
-    expect(body.members[0]).toMatchObject({
+    const { body } = await carol.get(`${path}/members`);
+    expect(body[0]).toMatchObject({
       libraryState: 'unavailable',
       snapshot: null,
     });
@@ -170,6 +233,7 @@ describe('tags', () => {
       appids((await client.get(`${path}/library?tags=${tags}`)).body);
     expect(await filtered(rpg)).toEqual([10, 20]);
     expect(await filtered(`${coop},${rpg}`)).toEqual([10]);
+    expect(await filtered('&untagged=true')).toEqual([30]);
     expect((await client.get(`${path}/library/10`)).body.tagIds).toEqual([coop, rpg]);
     expect((await client.get(`${path}/tags`)).body).toEqual([
       { id: coop, name: 'Co-op', gameCount: 1 },

@@ -1,66 +1,31 @@
-import type { Game, Member, SortOrder, Tag } from '@steam-family/api-types';
+import type { Member, SortOrder } from '@steam-family/api-types';
 import { formatDate, pluralize } from './format';
 
-export interface LibraryFilter {
+export interface GameQuery {
   search: string;
   /** Games must carry all of these. */
   tagIds: string[];
-  /** Keeps the games that this member never played, whether or not they own them. */
-  unplayedBy: string | null;
+  /** Only games without any tag. */
+  untagged?: boolean;
+  /** Only games that the user never played, whether or not they own them. */
+  unplayedByMe: boolean;
   sort: SortOrder;
 }
 
-export interface GameGroup {
-  key: string;
-  title: string;
-  games: Game[];
-}
-
-const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-
-const byPlaytime = (a: Game, b: Game) =>
-  b.playtimeForever - a.playtimeForever || byName.compare(a.name, b.name);
-
-const comparators: Record<SortOrder, (a: Game, b: Game) => number> = {
-  playtime_desc: byPlaytime,
-  recent_playtime_desc: (a, b) =>
-    (b.playtime2weeks ?? 0) - (a.playtime2weeks ?? 0) || byPlaytime(a, b),
-  playtime_asc: (a, b) => a.playtimeForever - b.playtimeForever || byName.compare(a.name, b.name),
-  name_asc: (a, b) => byName.compare(a.name, b.name),
+export const DEFAULT_GAME_QUERY: GameQuery = {
+  search: '',
+  tagIds: [],
+  unplayedByMe: false,
+  sort: 'playtime_desc',
 };
 
-export function filterGames(
-  games: Game[],
-  { search, tagIds, unplayedBy, sort }: LibraryFilter,
-): Game[] {
-  const needle = search.trim().toLowerCase();
-  return games
-    .filter(
-      (game) =>
-        game.name.toLowerCase().includes(needle) &&
-        tagIds.every((tagId) => game.tagIds.includes(tagId)) &&
-        (unplayedBy === null || !hasPlayed(game, unplayedBy)),
-    )
-    .toSorted(comparators[sort]);
-}
-
-function hasPlayed(game: Game, steamAccountId: string): boolean {
-  return game.playtimes.some(
-    (playtime) => playtime.steamAccountId === steamAccountId && playtime.playtimeForever > 0,
-  );
-}
-
-/** A game with several tags appears in each of their groups. */
-export function groupByTag(games: Game[], tags: Tag[]): GameGroup[] {
-  const groups = tags.map((tag) => ({
-    key: tag.id,
-    title: tag.name,
-    games: games.filter((game) => game.tagIds.includes(tag.id)),
-  }));
-  const untagged = games.filter((game) => game.tagIds.length === 0);
-  return [...groups, { key: 'untagged', title: 'Untagged', games: untagged }].filter(
-    (group) => group.games.length > 0,
-  );
+export function gamesPath(familyId: string, query: GameQuery): string {
+  const parameters = new URLSearchParams({ sort: query.sort });
+  if (query.search) parameters.set('search', query.search);
+  if (query.tagIds.length > 0) parameters.set('tags', query.tagIds.join(','));
+  if (query.untagged) parameters.set('untagged', 'true');
+  if (query.unplayedByMe) parameters.set('unplayedByMe', 'true');
+  return `/families/${encodeURIComponent(familyId)}/library?${parameters}`;
 }
 
 export function memberName(member: { displayName: string | null; steamId64: string }): string {

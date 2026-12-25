@@ -1,77 +1,21 @@
-import type { Game, Member } from '@steam-family/api-types';
+import type { Member } from '@steam-family/api-types';
 import { describe, expect, test } from 'vitest';
 import { formatPlaytime } from './format';
-import { describeLibrary, filterGames, groupByTag, isPlaytimeKnown } from './library';
+import { DEFAULT_GAME_QUERY, describeLibrary, gamesPath, isPlaytimeKnown } from './library';
 
-function game(appid: number, name: string, playtimeForever: number, tagIds: string[] = []): Game {
-  return {
-    appid,
-    name,
-    playtimeForever,
-    tagIds,
-    iconUrl: null,
-    playtime2weeks: null,
-    playtimes: [],
-  };
-}
-
-const games = [
-  game(1, 'Portal 2', 100, ['coop', 'puzzle']),
-  game(2, 'Among Us', 100, ['coop']),
-  game(3, 'Zelda-like', 5),
-];
-const names = (list: Game[]) => list.map((item) => item.name);
-
-describe('filterGames', () => {
-  const all = { search: '', tagIds: [], unplayedBy: null, sort: 'playtime_desc' } as const;
-
-  test('sorts by the playtime of the last two weeks, then by total playtime', () => {
-    const played = [
-      game(1, 'Old favorite', 900),
-      game(2, 'Never', 0),
-      { ...game(3, 'New', 40), playtime2weeks: 40 },
-      { ...game(4, 'Classic', 500), playtime2weeks: 60 },
-    ];
-    const sorted = filterGames(played, { ...all, tagIds: [], sort: 'recent_playtime_desc' });
-    expect(sorted.map((item) => item.appid)).toEqual([4, 3, 1, 2]);
-  });
-
-  test('sorts by playtime, then by name', () => {
-    expect(names(filterGames(games, { ...all, tagIds: [] }))).toEqual([
-      'Among Us',
-      'Portal 2',
-      'Zelda-like',
-    ]);
-  });
-  test('requires every selected tag', () => {
-    expect(names(filterGames(games, { ...all, tagIds: ['coop', 'puzzle'] }))).toEqual(['Portal 2']);
-  });
-  test('searches names without regard to case', () => {
-    expect(names(filterGames(games, { ...all, tagIds: [], search: ' PORTAL ' }))).toEqual([
-      'Portal 2',
-    ]);
-  });
-  test('keeps games that a member never played, including games of others', () => {
-    const playtime = (steamAccountId: string, playtimeForever: number, isOwned = true) => ({
-      steamAccountId,
-      isOwned,
-      playtimeForever,
-      playtime2weeks: null,
-    });
-    const owned = [
-      { ...game(1, 'Played', 60), playtimes: [playtime('me', 60)] },
-      { ...game(2, 'Played by others', 60), playtimes: [playtime('me', 0), playtime('other', 60)] },
-      { ...game(3, 'Owned by others', 30), playtimes: [playtime('other', 30)] },
-      {
-        ...game(4, 'Borrowed', 90),
-        playtimes: [playtime('me', 60, false), playtime('other', 30)],
-      },
-    ];
-    expect(names(filterGames(owned, { ...all, tagIds: [], unplayedBy: 'me' }))).toEqual([
-      'Played by others',
-      'Owned by others',
-    ]);
-  });
+test('gamesPath only names the filters in use', () => {
+  expect(gamesPath('f1', DEFAULT_GAME_QUERY)).toBe('/families/f1/library?sort=playtime_desc');
+  expect(
+    gamesPath('f1', {
+      search: 'R&D 100%',
+      tagIds: ['a', 'b'],
+      untagged: true,
+      unplayedByMe: true,
+      sort: 'name_asc',
+    }),
+  ).toBe(
+    '/families/f1/library?sort=name_asc&search=R%26D+100%25&tags=a%2Cb&untagged=true&unplayedByMe=true',
+  );
 });
 
 test('playtime is known when it is reported, or when there is nothing to report', () => {
@@ -85,16 +29,6 @@ test('playtime is known when it is reported, or when there is nothing to report'
   expect(known('collected', false)).toBe(false);
   expect(known('unavailable', null)).toBe(false);
   expect(known('empty', false)).toBe(true);
-});
-
-test('groupByTag repeats games with several tags and leaves out empty groups', () => {
-  const tags = ['coop', 'puzzle', 'unused'].map((id) => ({ id, name: id, gameCount: 0 }));
-  const groups = groupByTag(games, tags).map((group) => [group.title, names(group.games)]);
-  expect(groups).toEqual([
-    ['coop', ['Portal 2', 'Among Us']],
-    ['puzzle', ['Portal 2']],
-    ['Untagged', ['Zelda-like']],
-  ]);
 });
 
 describe('describeLibrary', () => {

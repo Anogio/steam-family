@@ -1,20 +1,22 @@
 'use client';
 
-import type { Game, Member, SortOrder, Tag } from '@steam-family/api-types';
+import type { Game, GamePage, Member, SortOrder, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
-import { pluralize } from '@/lib/format';
 import {
-  filterGames,
-  groupByTag,
+  type GameQuery,
+  gamesPath,
   isOwnershipUnknown,
   isPlaytimeKnown,
   memberName,
 } from '@/lib/library';
+import { useDebounced } from '@/lib/use-debounced';
+import { useGames } from '@/lib/use-games';
 import { EmptyLibrary } from './empty-library';
-import { GameList } from './game-list';
+import { GameGroup } from './game-group';
+import { GameResults } from './game-results';
 import styles from './library.module.css';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
@@ -22,12 +24,14 @@ import { LibraryMembers } from './library-members';
 import { TagDialog } from './tag-dialog';
 
 const MEMBER_COLORS = 8;
+/** Long enough to not search on every keystroke. */
+const SEARCH_DELAY_MS = 250;
 
 interface LibraryViewProps {
   familyId: string;
   currentSteamAccountId: string;
   members: Member[];
-  initialGames: Game[];
+  firstPage: GamePage;
   initialTags: Tag[];
 }
 
@@ -35,27 +39,31 @@ export function LibraryView({
   familyId,
   currentSteamAccountId,
   members,
-  initialGames,
+  firstPage,
   initialTags,
 }: LibraryViewProps) {
-  const [games, setGames] = useState(initialGames);
   const [tags, setTags] = useState(initialTags);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortOrder>('playtime_desc');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [onlyUnplayed, setOnlyUnplayed] = useState(false);
   const [grouped, setGrouped] = useState(false);
-  const [editedAppid, setEditedAppid] = useState<number | null>(null);
+  const [editedGame, setEditedGame] = useState<Game | null>(null);
+  /** Increases when tags change, so that lists follow. */
+  const [revision, setRevision] = useState(0);
 
   const canFilterUnplayed = members.some(
     (member) => member.steamAccountId === currentSteamAccountId && isPlaytimeKnown(member),
   );
-  const unplayedBy = onlyUnplayed && canFilterUnplayed ? currentSteamAccountId : null;
-  const visibleGames = useMemo(
-    () => filterGames(games, { search, tagIds: selectedTagIds, unplayedBy, sort }),
-    [games, search, selectedTagIds, unplayedBy, sort],
-  );
-  const isFiltered = search.trim() !== '' || selectedTagIds.length > 0 || unplayedBy !== null;
+  const query: GameQuery = {
+    search: useDebounced(search.trim(), SEARCH_DELAY_MS),
+    tagIds: selectedTagIds,
+    unplayedByMe: onlyUnplayed && canFilterUnplayed,
+    sort,
+  };
+  const results = useGames(gamesPath(familyId, query), revision, firstPage);
+  const { gameCount, matchCount, longestPlaytime } = results.page ?? firstPage;
+  const isFiltered = search.trim() !== '' || selectedTagIds.length > 0 || query.unplayedByMe;
   const colors = useMemo(
     () =>
       new Map(
@@ -66,9 +74,7 @@ export function LibraryView({
       ),
     [members],
   );
-  const longestPlaytime = Math.max(1, ...games.map((game) => game.playtimeForever));
   const unknownMembers = members.filter(isOwnershipUnknown);
-  const editedGame = games.find((game) => game.appid === editedAppid);
 
   function toggleTag(tagId: string) {
     setSelectedTagIds((current) =>
@@ -87,13 +93,12 @@ export function LibraryView({
       assigned ? 'PUT' : 'DELETE',
       `/families/${familyId}/tags/${tagId}/games/${appid}`,
     );
-    setGames((current) =>
-      current.map((game) => {
-        if (game.appid !== appid) return game;
-        const others = game.tagIds.filter((id) => id !== tagId);
-        return { ...game, tagIds: assigned ? [...others, tagId] : others };
-      }),
-    );
+    setEditedGame((current) => {
+      if (current?.appid !== appid) return current;
+      const others = current.tagIds.filter((id) => id !== tagId);
+      return { ...current, tagIds: assigned ? [...others, tagId] : others };
+    });
+    setRevision((current) => current + 1);
   }
 
   async function createTag(appid: number, name: string) {
@@ -102,21 +107,22 @@ export function LibraryView({
     await setAssigned(appid, tag.id, true);
   }
 
-  const listProps = {
-    tags,
-    members,
-    colors,
-    longestPlaytime,
-    onEditTags: setEditedAppid,
-  };
-  const filterKey = JSON.stringify([search, sort, selectedTagIds, unplayedBy]);
+  const rowContext = { tags, members, colors, longestPlaytime, onEditTags: setEditedGame };
+  const groups = [
+    ...tags.map((tag) => ({
+      key: tag.id,
+      title: tag.name,
+      query: { ...query, tagIds: [...new Set([...selectedTagIds, tag.id])] },
+    })),
+    { key: 'untagged', title: 'Untagged', query: { ...query, untagged: true } },
+  ];
 
   return (
     <div className={styles.library}>
       <h1 className={ui.visuallyHidden}>Library</h1>
       <LibraryMembers members={members} colors={colors} />
 
-      {unknownMembers.length > 0 && games.length > 0 && (
+      {unknownMembers.length > 0 && gameCount > 0 && (
         <p className={styles.notice}>
           Games owned only by {listNames(unknownMembers)} are missing here, because we could not
           read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
@@ -124,7 +130,7 @@ export function LibraryView({
         </p>
       )}
 
-      {games.length === 0 ? (
+      {gameCount === 0 ? (
         <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
       ) : (
         <>
@@ -134,13 +140,13 @@ export function LibraryView({
             onSearchChange={setSearch}
             selectedTagIds={selectedTagIds}
             onToggleTag={toggleTag}
-            onlyUnplayed={unplayedBy !== null}
+            onlyUnplayed={query.unplayedByMe}
             canFilterUnplayed={canFilterUnplayed}
             onOnlyUnplayedChange={setOnlyUnplayed}
           />
           <LibraryDisplay
-            visibleCount={visibleGames.length}
-            totalCount={games.length}
+            matchCount={matchCount}
+            gameCount={gameCount}
             isFiltered={isFiltered}
             onClearFilters={clearFilters}
             canGroup={tags.length > 0}
@@ -151,19 +157,21 @@ export function LibraryView({
           />
 
           {grouped ? (
-            groupByTag(visibleGames, tags).map((group) => (
-              <section key={`${group.key}${filterKey}`} className={styles.group}>
-                <h2 className={styles.groupTitle}>
-                  {group.title}
-                  <span className={styles.count}>{pluralize(group.games.length, 'game')}</span>
-                </h2>
-                <GameList games={group.games} {...listProps} />
-              </section>
+            groups.map((group) => (
+              <GameGroup
+                key={group.key}
+                title={group.title}
+                path={gamesPath(familyId, group.query)}
+                revision={revision}
+                rowContext={rowContext}
+              />
             ))
           ) : (
-            <GameList key={filterKey} games={visibleGames} {...listProps} />
+            <GameResults results={results} rowContext={rowContext} />
           )}
-          {visibleGames.length === 0 && <p>No games match. Try another name or fewer filters.</p>}
+          {matchCount === 0 && !results.isOutdated && (
+            <p>No games match. Try another name or fewer filters.</p>
+          )}
         </>
       )}
 
@@ -173,7 +181,7 @@ export function LibraryView({
           tags={tags}
           onToggle={(tagId, assigned) => setAssigned(editedGame.appid, tagId, assigned)}
           onCreate={(name) => createTag(editedGame.appid, name)}
-          onClose={() => setEditedAppid(null)}
+          onClose={() => setEditedGame(null)}
         />
       )}
     </div>

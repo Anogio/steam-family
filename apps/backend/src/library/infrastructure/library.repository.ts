@@ -1,27 +1,37 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Game, Member, SortOrder } from '@steam-family/api-types';
+import type { GamePage, Member, SortOrder } from '@steam-family/api-types';
 import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
 
 /** A member as stored, before anything is derived from it. */
 export type MemberRecord = Omit<Member, 'libraryState'>;
 
-export interface GameRecord extends Omit<Game, 'name'> {
-  name: string | null;
-}
+const PAGE_SIZE = 100;
 
-interface LibraryQuery {
-  sort: SortOrder;
+export interface GameFilter {
+  search?: string;
   /** Only games that carry all of these tags. */
-  tagIds: string[];
+  tagIds?: string[];
+  /** Only games without any tag. */
+  untagged?: boolean;
+  /** Only games that this member never played, whether or not they own them. */
+  unplayedBy?: string;
   appid?: number;
 }
 
+export interface GameQuery extends GameFilter {
+  sort: SortOrder;
+  /** How many matching games to skip. */
+  offset: number;
+}
+
+const BY_NAME = sql`name COLLATE "natural_order", appid`;
+
 const ORDER_BY: Record<SortOrder, SQL> = {
-  playtime_desc: sql`"playtimeForever" DESC, g.appid`,
-  recent_playtime_desc: sql`"playtime2weeks" DESC NULLS LAST, "playtimeForever" DESC, g.appid`,
-  playtime_asc: sql`"playtimeForever" ASC, g.appid`,
-  name_asc: sql`lower(g.name) ASC NULLS LAST, g.appid`,
+  playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
+  recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
+  playtime_asc: sql`"playtimeForever", ${BY_NAME}`,
+  name_asc: BY_NAME,
 };
 
 @Injectable()
@@ -65,22 +75,9 @@ export class LibraryRepository {
     return rows;
   }
 
-  /** One row per game that a current member owns or has played, according to their latest snapshot. */
-  async listGames(familyId: string, query: LibraryQuery): Promise<GameRecord[]> {
-    const conditions = [sql`true`];
-    if (query.appid !== undefined) conditions.push(sql`sg.appid = ${query.appid}`);
-    if (query.tagIds.length > 0) {
-      const tagIds = sql.join(
-        query.tagIds.map((tagId) => sql`${tagId}::uuid`),
-        sql`, `,
-      );
-      conditions.push(sql`(
-        SELECT count(*) FROM family_tag_games tg
-        JOIN family_tags t ON t.id = tg.family_tag_id
-        WHERE tg.appid = sg.appid AND t.family_id = ${familyId} AND t.id IN (${tagIds})
-      ) = ${query.tagIds.length}`);
-    }
-    const { rows } = await this.db.execute<GameRecord & Record<string, unknown>>(sql`
+  /** The library holds the games that a current member owns or has played, by latest snapshot. */
+  async findGames(familyId: string, { sort, offset, ...filter }: GameQuery): Promise<GamePage> {
+    const { rows } = await this.db.execute<GamePage & Record<string, unknown>>(sql`
       WITH latest_snapshots AS (
         SELECT m.steam_account_id, s.id AS snapshot_id
         FROM family_memberships m
@@ -94,37 +91,77 @@ export class LibraryRepository {
         WHERE m.family_id = ${familyId}
       ),
       tags_by_game AS (
-        SELECT tg.appid, json_agg(t.id ORDER BY lower(t.name)) AS tag_ids
+        SELECT tg.appid, array_agg(t.id ORDER BY lower(t.name)) AS tag_ids
         FROM family_tags t
         JOIN family_tag_games tg ON tg.family_tag_id = t.id
         WHERE t.family_id = ${familyId}
         GROUP BY tg.appid
+      ),
+      library AS (
+        SELECT
+          g.appid,
+          coalesce(g.name, 'App ' || g.appid) AS name,
+          g.icon_url AS "iconUrl",
+          sum(sg.playtime_forever) AS "playtimeForever",
+          sum(sg.playtime_2weeks) AS "playtime2weeks",
+          json_agg(
+            json_build_object(
+              'steamAccountId', latest.steam_account_id,
+              'playtimeForever', sg.playtime_forever,
+              'playtime2weeks', sg.playtime_2weeks
+            )
+            ORDER BY sg.playtime_forever DESC, latest.steam_account_id
+          ) AS playtimes,
+          coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '{}') AS "tagIds",
+          array_agg(latest.steam_account_id) FILTER (WHERE sg.playtime_forever > 0) AS played_by
+        FROM latest_snapshots latest
+        JOIN library_snapshot_games sg ON sg.snapshot_id = latest.snapshot_id
+        JOIN games g ON g.appid = sg.appid
+        GROUP BY g.appid
+        HAVING bool_or(sg.is_owned OR sg.playtime_forever > 0)
+      ),
+      matches AS (
+        SELECT appid, name, "iconUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds"
+        FROM library
+        WHERE ${sql.join(filterConditions(filter), sql` AND `)}
+      ),
+      page AS (
+        SELECT *, row_number() OVER (ORDER BY ${ORDER_BY[sort]}) AS position
+        FROM matches
+        ORDER BY position
+        LIMIT ${PAGE_SIZE} OFFSET ${offset}
       )
       SELECT
-        g.appid,
-        g.name,
-        g.icon_url AS "iconUrl",
-        sum(sg.playtime_forever)::float8 AS "playtimeForever",
-        sum(sg.playtime_2weeks)::float8 AS "playtime2weeks",
-        json_agg(
-          json_build_object(
-            'steamAccountId', latest.steam_account_id,
-            'playtimeForever', sg.playtime_forever,
-            'playtime2weeks', sg.playtime_2weeks
-          )
-          ORDER BY sg.playtime_forever DESC, latest.steam_account_id
-        ) AS playtimes,
-        coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '[]'::json) AS "tagIds"
-      FROM latest_snapshots latest
-      JOIN library_snapshot_games sg ON sg.snapshot_id = latest.snapshot_id
-      JOIN games g ON g.appid = sg.appid
-      WHERE ${sql.join(conditions, sql` AND `)}
-      GROUP BY g.appid
-      HAVING bool_or(sg.is_owned OR sg.playtime_forever > 0)
-      ORDER BY ${ORDER_BY[query.sort]}
+        (SELECT coalesce(json_agg(to_jsonb(page) - 'position' ORDER BY position), '[]') FROM page)
+          AS games,
+        (SELECT count(*)::int FROM matches) AS "matchCount",
+        (SELECT count(*)::int FROM library) AS "gameCount",
+        (SELECT coalesce(max("playtimeForever"), 0)::int FROM library) AS "longestPlaytime"
     `);
-    return rows;
+    const [page] = rows;
+    if (!page) throw new Error('The library query returned no row');
+    return page;
   }
+}
+
+function filterConditions(filter: GameFilter): SQL[] {
+  const conditions = [sql`true`];
+  if (filter.search) {
+    conditions.push(sql`strpos(lower(name), lower(${filter.search})) > 0`);
+  }
+  if (filter.tagIds?.length) {
+    const tagIds = sql.join(
+      filter.tagIds.map((tagId) => sql`${tagId}::uuid`),
+      sql`, `,
+    );
+    conditions.push(sql`"tagIds" @> ARRAY[${tagIds}]`);
+  }
+  if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
+  if (filter.unplayedBy !== undefined) {
+    conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
+  }
+  if (filter.appid !== undefined) conditions.push(sql`appid = ${filter.appid}`);
+  return conditions;
 }
 
 function isoTimestamp(column: SQL): SQL {

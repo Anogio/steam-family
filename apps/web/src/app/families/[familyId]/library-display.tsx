@@ -4,8 +4,8 @@ import { pluralize } from '@/lib/format';
 import styles from './library.module.css';
 
 interface LibraryDisplayProps {
-  visibleCount: number;
-  totalCount: number;
+  matchCount: number;
+  gameCount: number;
   isFiltered: boolean;
   onClearFilters: () => void;
   canGroup: boolean;
@@ -16,8 +16,8 @@ interface LibraryDisplayProps {
 }
 
 export function LibraryDisplay({
-  visibleCount,
-  totalCount,
+  matchCount,
+  gameCount,
   isFiltered,
   onClearFilters,
   canGroup,
@@ -31,8 +31,8 @@ export function LibraryDisplay({
       <div className={styles.results}>
         <p className={styles.resultCount} aria-live="polite">
           {isFiltered
-            ? `${visibleCount} of ${pluralize(totalCount, 'game')}`
-            : pluralize(totalCount, 'game')}
+            ? `${matchCount} of ${pluralize(gameCount, 'game')}`
+            : pluralize(gameCount, 'game')}
         </p>
         {isFiltered && (
           <button

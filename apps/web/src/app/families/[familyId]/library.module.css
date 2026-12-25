@@ -255,6 +255,16 @@
   line-height: 1.3;
 }
 
+.gameResults {
+  display: grid;
+  gap: 1rem;
+  transition: opacity 150ms;
+}
+
+.gameResults[aria-busy="true"] {
+  opacity: 0.6;
+}
+
 .more {
   justify-self: center;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ApiError } from './client-api';
+import { errorMessage } from './client-api';
 
 /** Tracks one user action at a time, with its pending state and error message. */
 export function useAction() {
@@ -14,8 +14,7 @@ export function useAction() {
     try {
       await action();
     } catch (cause) {
-      if (!(cause instanceof ApiError)) console.error(cause);
-      setError(cause instanceof ApiError ? cause.message : 'Something went wrong. Try again.');
+      setError(errorMessage(cause));
     } finally {
       setPending(false);
     }

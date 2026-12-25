@@ -15,6 +15,13 @@
       "when": 1798198524264,
       "tag": "0001_borrowed_games",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798211208855,
+      "tag": "0002_natural_name_order",
+      "breakpoints": true
     }
   ]
 }

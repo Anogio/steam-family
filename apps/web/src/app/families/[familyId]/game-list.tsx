@@ -1,49 +1,31 @@
-'use client';
-
 import type { Game, Member, Tag } from '@steam-family/api-types';
-import { type CSSProperties, useState } from 'react';
-import ui from '@/components/ui.module.css';
-import { formatPlaytime, pluralize } from '@/lib/format';
+import type { CSSProperties } from 'react';
+import { formatPlaytime } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
 import styles from './library.module.css';
 
-/** Large libraries hold thousands of games, so rows are added on demand. */
-const PAGE_SIZE = 100;
-
-interface GameListProps {
-  games: Game[];
+/** What every list of the library needs to show its rows. */
+export interface GameRowContext {
   tags: Tag[];
   members: Member[];
   colors: Map<string, string>;
   longestPlaytime: number;
-  onEditTags: (appid: number) => void;
+  onEditTags: (game: Game) => void;
 }
 
+type GameListProps = GameRowContext & { games: Game[] };
+
 export function GameList({ games, ...rowProps }: GameListProps) {
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  if (games.length === 0) return null;
-  const hiddenCount = games.length - limit;
   return (
-    <>
-      <ul className={styles.games}>
-        {games.slice(0, limit).map((game) => (
-          <GameRow key={game.appid} game={game} {...rowProps} />
-        ))}
-      </ul>
-      {hiddenCount > 0 && (
-        <button
-          type="button"
-          className={`${ui.button} ${styles.more}`}
-          onClick={() => setLimit(limit + PAGE_SIZE)}
-        >
-          Show {pluralize(Math.min(PAGE_SIZE, hiddenCount), 'more game', 'more games')}
-        </button>
-      )}
-    </>
+    <ul className={styles.games}>
+      {games.map((game) => (
+        <GameRow key={game.appid} game={game} {...rowProps} />
+      ))}
+    </ul>
   );
 }
 
-type GameRowProps = Omit<GameListProps, 'games'> & { game: Game };
+type GameRowProps = GameRowContext & { game: Game };
 
 function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: GameRowProps) {
   const playtimes = game.playtimes.flatMap((playtime) => {
@@ -83,7 +65,7 @@ function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: G
             type="button"
             className={styles.editTags}
             aria-label={`Edit tags of ${game.name}`}
-            onClick={() => onEditTags(game.appid)}
+            onClick={() => onEditTags(game)}
           >
             {gameTags.length > 0 ? 'Edit' : 'Add tag'}
           </button>
