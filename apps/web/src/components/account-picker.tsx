@@ -66,25 +66,34 @@ export function AccountPicker({ pickedIds, pickedLabel, privateIds, onPick }: Ac
     });
   }
 
+  const hasNoFriendList = friends.kind === 'unavailable' || friends.kind === 'failed';
+
   return (
     <div className={ui.field}>
+      {hasNoFriendList && <FriendsNotice reason={friends.kind} />}
       <label htmlFor={id} className={ui.label}>
-        Friend’s name or profile link
+        {hasNoFriendList ? 'Steam profile link' : 'Friend’s name or profile link'}
       </label>
       <input
         id={id}
         className={ui.input}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Name or steamcommunity.com/id/…"
-        aria-describedby={`${id}-hint`}
+        placeholder={
+          hasNoFriendList ? 'steamcommunity.com/id/…' : 'Name or steamcommunity.com/id/…'
+        }
+        aria-describedby={hasNoFriendList ? undefined : `${id}-hint`}
         value={search}
         onChange={changeSearch}
         onKeyDown={handleKey}
       />
-      <p id={`${id}-hint`} className={ui.hint}>
-        {describeFriends(friends)}
-      </p>
+      {!hasNoFriendList && (
+        <p id={`${id}-hint`} className={ui.hint}>
+          {friends.kind === 'loading'
+            ? 'Loading your Steam friends…'
+            : 'Not in your Steam friends? Open their Steam profile and paste its link here.'}
+        </p>
+      )}
 
       {shown.length > 0 && (
         <ul className={styles.results} aria-label="Steam accounts">
@@ -92,6 +101,9 @@ export function AccountPicker({ pickedIds, pickedLabel, privateIds, onPick }: Ac
             <li key={profile.steamId64} className={styles.result}>
               <Avatar url={profile.avatarUrl} name={profile.displayName} size={32} />
               <span className={styles.name}>{profile.displayName}</span>
+              {privateIds.has(profile.steamId64) && (
+                <span className={styles.private}>Not public</span>
+              )}
               {pickedIds.has(profile.steamId64) ? (
                 <span className={ui.hint}>{pickedLabel}</span>
               ) : (
@@ -101,9 +113,6 @@ export function AccountPicker({ pickedIds, pickedLabel, privateIds, onPick }: Ac
                   disabled={pending || privateIds.has(profile.steamId64)}
                   aria-label={`Add ${profile.displayName}`}
                   onClick={() => pick(profile)}
-              {privateIds.has(profile.steamId64) && (
-                <span className={styles.private}>Not public</span>
-              )}
                 >
                   {pending && pickingId === profile.steamId64 ? 'Checking…' : 'Add'}
                 </button>
@@ -181,15 +190,21 @@ function useLookup() {
   return { lookup, lookUp, clearLookup };
 }
 
-function describeFriends(friends: Friends): string {
-  switch (friends.kind) {
-    case 'loading':
-      return 'Loading your Steam friends…';
-    case 'failed':
-      return 'Your Steam friends could not be loaded. You can still paste a profile link.';
-    case 'unavailable':
-      return 'Your Steam friend list is private, so paste a profile link. To pick from your friends, make the list public in Steam’s privacy settings.';
-    case 'available':
-      return 'Not in your Steam friends? Open their Steam profile and paste its link here.';
-  }
+function FriendsNotice({ reason }: { reason: 'unavailable' | 'failed' }) {
+  return (
+    <div role="status" className={styles.notice}>
+      <p className={styles.noticeTitle}>
+        {reason === 'unavailable'
+          ? 'We can’t see your Steam friends'
+          : 'Your Steam friends could not be loaded'}
+      </p>
+      <p>You can still add anyone: open their Steam profile and paste its link below.</p>
+      {reason === 'unavailable' && (
+        <p className={ui.hint}>
+          To pick from your friends instead, set “My profile” and “Friends list” to Public in
+          Steam’s privacy settings, then reload this page.
+        </p>
+      )}
+    </div>
+  );
 }

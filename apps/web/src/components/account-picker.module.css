@@ -1,3 +1,17 @@
+.notice {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.noticeTitle {
+  font-weight: 600;
+}
+
 .results {
   max-height: 14rem;
   overflow-y: auto;
@@ -23,14 +37,14 @@
   overflow-wrap: anywhere;
 }
 
-.lookup {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-}
 .private {
   color: var(--danger);
   font-size: 0.9rem;
   font-weight: 600;
 }
 
+.lookup {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
