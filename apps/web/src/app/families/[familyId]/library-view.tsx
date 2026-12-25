@@ -12,6 +12,7 @@ import {
   filterGames,
   groupByTag,
   isOwnershipUnknown,
+  isPlaytimeKnown,
   memberName,
   type SortOrder,
 } from '@/lib/library';
@@ -23,12 +24,19 @@ const MEMBER_COLORS = 8;
 
 interface LibraryViewProps {
   familyId: string;
+  currentSteamAccountId: string;
   members: Member[];
   initialGames: Game[];
   initialTags: Tag[];
 }
 
-export function LibraryView({ familyId, members, initialGames, initialTags }: LibraryViewProps) {
+export function LibraryView({
+  familyId,
+  currentSteamAccountId,
+  members,
+  initialGames,
+  initialTags,
+}: LibraryViewProps) {
   const [games, setGames] = useState(initialGames);
   const [tags, setTags] = useState(initialTags);
   const [loadedGames, setLoadedGames] = useState(initialGames);
@@ -41,12 +49,17 @@ export function LibraryView({ familyId, members, initialGames, initialTags }: Li
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortOrder>('playtime_desc');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [onlyUnplayed, setOnlyUnplayed] = useState(false);
   const [grouped, setGrouped] = useState(false);
   const [editedAppid, setEditedAppid] = useState<number | null>(null);
 
+  const canFilterUnplayed = members.some(
+    (member) => member.steamAccountId === currentSteamAccountId && isPlaytimeKnown(member),
+  );
+  const unplayedBy = onlyUnplayed && canFilterUnplayed ? currentSteamAccountId : null;
   const visibleGames = useMemo(
-    () => filterGames(games, { search, tagIds: selectedTagIds, sort }),
-    [games, search, selectedTagIds, sort],
+    () => filterGames(games, { search, tagIds: selectedTagIds, unplayedBy, sort }),
+    [games, search, selectedTagIds, unplayedBy, sort],
   );
   const colors = useMemo(
     () =>
@@ -98,7 +111,7 @@ export function LibraryView({ familyId, members, initialGames, initialTags }: Li
     longestPlaytime,
     onEditTags: setEditedAppid,
   };
-  const filterKey = JSON.stringify([search, sort, selectedTagIds]);
+  const filterKey = JSON.stringify([search, sort, selectedTagIds, unplayedBy]);
 
   return (
     <div className={styles.library}>
@@ -154,6 +167,20 @@ export function LibraryView({ familyId, members, initialGames, initialTags }: Li
               <option value="playtime_asc">Least played</option>
               <option value="name_asc">Name</option>
             </select>
+            <label className={styles.toggle}>
+              <input
+                type="checkbox"
+                checked={unplayedBy !== null}
+                disabled={!canFilterUnplayed}
+                onChange={(event) => setOnlyUnplayed(event.target.checked)}
+              />
+              <span>
+                Unplayed by me
+                {!canFilterUnplayed && (
+                  <span className={ui.hint}> (your playtime is not shared)</span>
+                )}
+              </span>
+            </label>
             {tags.length > 0 && (
               <label className={styles.toggle}>
                 <input
@@ -211,7 +238,7 @@ export function LibraryView({ familyId, members, initialGames, initialTags }: Li
           ) : (
             <GameList key={filterKey} games={visibleGames} {...listProps} />
           )}
-          {visibleGames.length === 0 && <p>No games match. Try another name or fewer tags.</p>}
+          {visibleGames.length === 0 && <p>No games match. Try another name or fewer filters.</p>}
         </>
       )}
 

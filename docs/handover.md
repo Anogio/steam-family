@@ -47,6 +47,8 @@ Private libraries were also checked against the real Steam API, with accounts th
   picked. The API itself does not refuse others, because a library can become private at any time.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
+- "Unplayed by me" includes games that only other members own. Steam does not report playtime on
+  borrowed games, so one played through family sharing still counts as unplayed.
 - Snapshot rows use a composite primary key instead of a separate id.
 - Added beyond the specification: a name search and sorting by name.
 

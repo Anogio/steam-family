@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Game, Member } from './api-types';
 import { formatPlaytime } from './format';
-import { describeLibrary, filterGames, groupByTag } from './library';
+import { describeLibrary, filterGames, groupByTag, isPlaytimeKnown } from './library';
 
 function game(appid: number, name: string, playtimeForever: number, tagIds: string[] = []): Game {
   return { appid, name, playtimeForever, tagIds, iconUrl: null, playtime2weeks: null, owners: [] };
@@ -15,7 +15,7 @@ const games = [
 const names = (list: Game[]) => list.map((item) => item.name);
 
 describe('filterGames', () => {
-  const all = { search: '', tagIds: [], sort: 'playtime_desc' } as const;
+  const all = { search: '', tagIds: [], unplayedBy: null, sort: 'playtime_desc' } as const;
   test('sorts by playtime, then by name', () => {
     expect(names(filterGames(games, { ...all, tagIds: [] }))).toEqual([
       'Among Us',
@@ -31,6 +31,35 @@ describe('filterGames', () => {
       'Portal 2',
     ]);
   });
+  test('keeps games that a member never played, including games of others', () => {
+    const owner = (steamAccountId: string, playtimeForever: number) => ({
+      steamAccountId,
+      playtimeForever,
+      playtime2weeks: null,
+    });
+    const owned = [
+      { ...game(1, 'Played', 60), owners: [owner('me', 60)] },
+      { ...game(2, 'Played by others', 60), owners: [owner('me', 0), owner('other', 60)] },
+      { ...game(3, 'Owned by others', 30), owners: [owner('other', 30)] },
+    ];
+    expect(names(filterGames(owned, { ...all, tagIds: [], unplayedBy: 'me' }))).toEqual([
+      'Played by others',
+      'Owned by others',
+    ]);
+  });
+});
+
+test('playtime is known when it is reported, or when there is nothing to report', () => {
+  const snapshot = { collectedAt: '2026-03-01T10:00:00.000Z', gameCount: 2 };
+  const known = (libraryState: Member['libraryState'], reportsPlaytime: boolean | null) =>
+    isPlaytimeKnown({
+      libraryState,
+      snapshot: reportsPlaytime === null ? null : { ...snapshot, reportsPlaytime },
+    } as Member);
+  expect(known('collected', true)).toBe(true);
+  expect(known('collected', false)).toBe(false);
+  expect(known('unavailable', null)).toBe(false);
+  expect(known('empty', false)).toBe(true);
 });
 
 test('groupByTag repeats games with several tags and leaves out empty groups', () => {

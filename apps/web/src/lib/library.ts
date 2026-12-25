@@ -7,6 +7,8 @@ export interface LibraryFilter {
   search: string;
   /** Games must carry all of these. */
   tagIds: string[];
+  /** Keeps the games that this member never played, whether or not they own them. */
+  unplayedBy: string | null;
   sort: SortOrder;
 }
 
@@ -24,15 +26,25 @@ const comparators: Record<SortOrder, (a: Game, b: Game) => number> = {
   name_asc: (a, b) => byName.compare(a.name, b.name),
 };
 
-export function filterGames(games: Game[], { search, tagIds, sort }: LibraryFilter): Game[] {
+export function filterGames(
+  games: Game[],
+  { search, tagIds, unplayedBy, sort }: LibraryFilter,
+): Game[] {
   const needle = search.trim().toLowerCase();
   return games
     .filter(
       (game) =>
         game.name.toLowerCase().includes(needle) &&
-        tagIds.every((tagId) => game.tagIds.includes(tagId)),
+        tagIds.every((tagId) => game.tagIds.includes(tagId)) &&
+        (unplayedBy === null || !hasPlayed(game, unplayedBy)),
     )
     .toSorted(comparators[sort]);
+}
+
+function hasPlayed(game: Game, steamAccountId: string): boolean {
+  return game.owners.some(
+    (owner) => owner.steamAccountId === steamAccountId && owner.playtimeForever > 0,
+  );
 }
 
 /** A game with several tags appears in each of their groups. */
@@ -54,6 +66,11 @@ export function memberName(member: { displayName: string | null; steamId64: stri
 
 export function sharesPlaytime(member: Member): boolean {
   return member.snapshot?.reportsPlaytime ?? false;
+}
+
+/** Without it, every game would wrongly look unplayed. */
+export function isPlaytimeKnown(member: Member): boolean {
+  return member.libraryState === 'empty' || sharesPlaytime(member);
 }
 
 /** Whether the member's games are missing from the library for a reason other than owning none. */
