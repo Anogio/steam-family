@@ -6,12 +6,9 @@ State on 2026-12-25. The application is deployed at
 
 ## Needed from you
 
-1. **Sign in with Steam** on the live site and create a family. This is the one step that could not
-   be tested, because it needs a real Steam account. It is also the first time production collects a
-   real library.
-2. **Rotate the Steam API key**, then update it on both services. See
+1. **Rotate the Steam API key**, then update it on both services. See
    [deployment.md](deployment.md#variables).
-3. **Turn on database backups** in Railway if you want them. This setup does not configure any.
+2. **Turn on database backups** in Railway if you want them. This setup does not configure any.
 
 ## Verified
 
@@ -22,9 +19,10 @@ State on 2026-12-25. The application is deployed at
 | Real container images                                              | Locally                                 |
 | Migrations, health, redirect to Steam, rejection of a forged login | Production                              |
 | Worker start, database access, summary and exit code               | Production, with no accounts yet        |
+| Steam sign-in and collection of a real library | Production |
 
-Not verified: a completed Steam login, collection of a real library in production, and a genuinely
-private library against the real Steam API. Private libraries are covered by tests with a fake Steam.
+Not verified: a genuinely private library against the real Steam API. Private libraries are covered by
+tests with a fake Steam.
 
 ## Findings about Steam
 
