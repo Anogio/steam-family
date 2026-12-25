@@ -21,13 +21,14 @@ State on 2026-12-25. The application is deployed at
 | Worker start, database access, summary and exit code               | Production, with no accounts yet        |
 | Steam sign-in and collection of a real library                     | Production                              |
 
-Not verified: a genuinely private library against the real Steam API. Private libraries are covered by
-tests with a fake Steam.
+Private libraries were also checked against the real Steam API, with accounts that hide their games.
 
 ## Findings about Steam
 
 - **The key owner's library is always readable with their own key**, probably because Steam lets a
   key read its owner's data. That account cannot be used to test the private library case.
+- **The key also reads "friends only" libraries of its owner's friends.** Changing the key to another
+  account's can therefore make some libraries unavailable. Friend lists get no such exception.
 - **Zero playtime for every game** means the member hides their total playtime. Steam does not say
   so explicitly. The interface shows "playtime not shared". Someone who really never played anything
   looks the same. The member can change it in their Steam privacy settings.
@@ -42,6 +43,8 @@ tests with a fake Steam.
   session cookie.
 - People can be picked while creating a family. Everyone joins at once, then their libraries are
   collected together, four at a time. The creator's own library is included.
+- Only people whose library can be read may be added. The browser asks for each person as they are
+  picked. The API itself does not refuse others, because a library can become private at any time.
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
 - Snapshot rows use a composite primary key instead of a separate id.
@@ -51,7 +54,8 @@ tests with a fake Steam.
 
 - Steam's API has no search by display name. Members are found among the signed-in user's Steam
   friends, which needs a public friend list, or by profile link, custom URL name or SteamID64.
-- "Friends only" libraries cannot be read: Steam sign-in gives no access to a user's data.
+- "Friends only" libraries can be read only for Steam friends of the API key's owner. Steam sign-in
+  gives no access to a user's data.
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.
