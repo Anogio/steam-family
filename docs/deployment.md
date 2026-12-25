@@ -22,6 +22,13 @@ The backend applies pending migrations before each deployment. If a migration fa
 the deployment and the previous version keeps running. The services deploy independently, so a
 migration must stay compatible with the worker and frontend versions that are still running.
 
+## Memory
+
+Memory is almost the whole Railway bill. The Dockerfiles cap Node's heap, at 128 MB for `backend` and
+`worker` and 192 MB for `web`. If a service restarts with "JavaScript heap out of memory", raise
+`--max-old-space-size` there. During a release the old and new versions run together, so memory
+briefly peaks well above normal use.
+
 ## Domains
 
 `.railway/railway.ts` declares the domains, but Railway cannot create them from that file. Register a

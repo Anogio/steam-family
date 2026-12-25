@@ -14,6 +14,8 @@ RUN pnpm --filter @steam-family/web run build
 
 FROM node:26-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=::
+# Node sizes its heap for the 8 GB the host allows, and Railway bills the memory that it then keeps.
+ENV NODE_OPTIONS="--max-old-space-size=192 --max-semi-space-size=2" MALLOC_ARENA_MAX=2
 WORKDIR /app
 COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
