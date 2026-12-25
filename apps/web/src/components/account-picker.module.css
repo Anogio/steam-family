@@ -28,3 +28,9 @@
   justify-items: start;
   gap: 0.5rem;
 }
+.private {
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+

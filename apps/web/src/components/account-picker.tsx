@@ -20,11 +20,14 @@ interface AccountPickerProps {
   /** SteamID64s that cannot be picked, because they already are. */
   pickedIds: ReadonlySet<string>;
   pickedLabel: string;
-  onPick: (profile: SteamProfile) => void | Promise<void>;
+  /** SteamID64s whose library is known not to be public. */
+  privateIds: ReadonlySet<string>;
+  /** Resolves to whether the account was accepted, which ends the search. */
+  onPick: (profile: SteamProfile) => Promise<boolean>;
 }
 
 /** Contains no form element, so that it can be part of one. */
-export function AccountPicker({ pickedIds, pickedLabel, onPick }: AccountPickerProps) {
+export function AccountPicker({ pickedIds, pickedLabel, privateIds, onPick }: AccountPickerProps) {
   const friends = useFriends();
   const [search, setSearch] = useState('');
   const { lookup, lookUp, clearLookup } = useLookup();
@@ -57,7 +60,7 @@ export function AccountPicker({ pickedIds, pickedLabel, onPick }: AccountPickerP
   function pick(profile: SteamProfile) {
     setPickingId(profile.steamId64);
     void run(async () => {
-      await onPick(profile);
+      if (!(await onPick(profile))) return;
       setSearch('');
       clearLookup();
     });
@@ -95,11 +98,14 @@ export function AccountPicker({ pickedIds, pickedLabel, onPick }: AccountPickerP
                 <button
                   type="button"
                   className={ui.button}
-                  disabled={pending}
+                  disabled={pending || privateIds.has(profile.steamId64)}
                   aria-label={`Add ${profile.displayName}`}
                   onClick={() => pick(profile)}
+              {privateIds.has(profile.steamId64) && (
+                <span className={styles.private}>Not public</span>
+              )}
                 >
-                  {pending && pickingId === profile.steamId64 ? 'Adding…' : 'Add'}
+                  {pending && pickingId === profile.steamId64 ? 'Checking…' : 'Add'}
                 </button>
               )}
             </li>

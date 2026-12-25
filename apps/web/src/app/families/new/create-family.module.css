@@ -20,6 +20,16 @@
   background: var(--sunken);
 }
 
+.private {
+  outline: 1px solid var(--danger);
+}
+
+.status {
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .name {
   min-width: 0;
   overflow-wrap: anywhere;

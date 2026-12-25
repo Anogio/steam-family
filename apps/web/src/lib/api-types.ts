@@ -68,6 +68,11 @@ export interface SteamProfile {
 /** `unavailable` means the user's friend list is private on Steam. */
 export type FriendList = { kind: 'available'; friends: SteamProfile[] } | { kind: 'unavailable' };
 
+/** `unavailable` means the account does not show its games to everyone. */
+export interface LibraryAvailability {
+  kind: 'available' | 'unavailable';
+}
+
 export interface AddMemberResult {
   membership: 'created' | 'already_member';
   member: Member;
