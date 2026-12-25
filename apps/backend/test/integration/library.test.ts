@@ -21,10 +21,10 @@ beforeEach(async () => {
   const added = await client.post(`${path}/members`, { steamId64: BOB });
   bobId = added.body.member.steamAccountId;
   aliceId = (await client.get('/auth/me')).body.steamAccountId;
+  await app.settle();
 });
 
 const appids = (library: { games: { appid: number }[] }) => library.games.map((item) => item.appid);
-const recollect = (id: string) => client.post(`${path}/members/${id}/collection`);
 
 describe('aggregation', () => {
   test('lists shared games once, with summed and individual playtime', async () => {
@@ -48,7 +48,7 @@ describe('aggregation', () => {
   test('uses only the latest snapshot of each member', async () => {
     await app.query('UPDATE library_snapshots SET snapshot_date = snapshot_date - 1');
     app.steam.owns(BOB, game(10, 60));
-    await recollect(bobId);
+    await app.collect(bobId);
     const { body } = await client.get(`${path}/library`);
     expect(appids(body)).toEqual([10, 20]);
     expect(body.games[0].playtimeForever).toBe(160);
@@ -71,7 +71,7 @@ describe('aggregation', () => {
 
   test('returns one game, named after its AppID when Steam gives no name', async () => {
     app.steam.owns(BOB, { ...game(99, 1), name: null });
-    await recollect(bobId);
+    await app.collect(bobId);
     const { body } = await client.get(`${path}/library/99`);
     expect(body).toMatchObject({ appid: 99, name: 'App 99' });
     expect((await client.get(`${path}/library/abc`)).status).toBe(400);
@@ -87,6 +87,7 @@ describe('unknown is not zero', () => {
   test('a member without a snapshot is reported as unknown, not as empty', async () => {
     app.steam.isPrivate(CAROL);
     const added = await client.post(`${path}/members`, { steamId64: CAROL });
+    await app.settle();
     expect(await member(added.body.member.steamAccountId)).toMatchObject({
       libraryState: 'unavailable',
       snapshot: null,
@@ -96,6 +97,7 @@ describe('unknown is not zero', () => {
   test('a valid empty library is reported as empty', async () => {
     app.steam.owns(CAROL);
     const added = await client.post(`${path}/members`, { steamId64: CAROL });
+    await app.settle();
     expect(await member(added.body.member.steamAccountId)).toMatchObject({
       libraryState: 'empty',
       snapshot: { gameCount: 0 },
@@ -104,7 +106,7 @@ describe('unknown is not zero', () => {
 
   test('earlier data stays visible, marked as stale, after a failed attempt', async () => {
     app.steam.fails(BOB);
-    expect((await recollect(bobId)).body.collection).toEqual({ kind: 'error' });
+    expect(await app.collect(bobId)).toEqual({ kind: 'error' });
     expect(await member(bobId)).toMatchObject({
       libraryState: 'stale',
       snapshot: { gameCount: 2 },
@@ -115,7 +117,7 @@ describe('unknown is not zero', () => {
   test('flags members whose games all report zero minutes', async () => {
     expect((await member(bobId)).snapshot.reportsPlaytime).toBe(true);
     app.steam.owns(BOB, game(10, 0), game(30, 0));
-    await recollect(bobId);
+    await app.collect(bobId);
     expect((await member(bobId)).snapshot.reportsPlaytime).toBe(false);
   });
 });
@@ -160,10 +162,10 @@ describe('tags', () => {
     const tag = await createTag('Favorites');
     await client.put(`${path}/tags/${tag}/games/30`);
     app.steam.owns(BOB, game(10, 50));
-    await recollect(bobId);
+    await app.collect(bobId);
     expect(appids((await client.get(`${path}/library`)).body)).not.toContain(30);
     app.steam.owns(BOB, game(30, 500));
-    await recollect(bobId);
+    await app.collect(bobId);
     expect((await client.get(`${path}/library/30`)).body.tagIds).toEqual([tag]);
   });
 

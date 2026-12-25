@@ -10,6 +10,18 @@ export type SyncStatus = 'success' | 'unavailable' | 'error';
  */
 export type LibraryState = 'never_collected' | 'unavailable' | 'collected' | 'empty' | 'stale';
 
+const SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Family members are collected daily, so only accounts nobody tracked lately are out of date. */
+export function isSynced(
+  lastSyncStatus: SyncStatus | null,
+  snapshot: { collectedAt: string } | null,
+  now: Date,
+): boolean {
+  if (!snapshot || lastSyncStatus !== 'success') return false;
+  return now.getTime() - Date.parse(snapshot.collectedAt) <= SYNC_INTERVAL_MS;
+}
+
 export function deriveLibraryState(
   lastSyncStatus: SyncStatus | null,
   snapshot: { gameCount: number } | null,

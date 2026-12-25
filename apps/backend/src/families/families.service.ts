@@ -1,35 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
-import { CollectLibraries } from '../library/application/collect-libraries.ts';
+import { BackgroundCollection } from '../library/application/background-collection.ts';
 import { type FamilyMember, GetFamilyLibrary } from '../library/application/get-family-library.ts';
-import type { CollectionOutcome } from '../library/domain/collection-report.ts';
+import { isSynced } from '../library/domain/library-state.ts';
 import { ConflictError, InvalidInputError, NotFoundError } from '../shared/errors.ts';
 import { SteamProfiles } from '../steam/application/steam-profiles.ts';
 import { isSteamId64 } from '../steam/domain/steam-id.ts';
 import { FamiliesRepository, type FamilySummary } from './families.repository.ts';
 
-export interface MemberCollection {
+export interface AddMemberResult {
+  membership: 'created' | 'already_member';
   member: FamilyMember;
-  collection: CollectionOutcome;
 }
-
-export type AddMemberResult =
-  | ({ membership: 'created' } & MemberCollection)
-  | { membership: 'already_member'; member: FamilyMember; collection: null };
 
 @Injectable()
 export class FamiliesService {
   constructor(
     private readonly families: FamiliesRepository,
     private readonly profiles: SteamProfiles,
-    private readonly collectLibraries: CollectLibraries,
+    private readonly backgroundCollection: BackgroundCollection,
     private readonly library: GetFamilyLibrary,
   ) {}
 
   /** The creator is a newly added account too, so its library is collected like any other. */
   async create(name: string, creator: AuthenticatedUser): Promise<FamilySummary> {
     const familyId = await this.families.create(name, creator);
-    await this.collectLibraries.execute([creator.steamAccountId]);
+    await this.collectIfUnsynced(familyId, creator.steamAccountId);
     return this.get(familyId);
   }
 
@@ -67,17 +63,11 @@ export class FamiliesService {
     const added = await this.families.addMember(familyId, steamId64, profile);
     if (!added) throw new NotFoundError('FAMILY_NOT_FOUND', 'Family not found');
 
-    if (!added.created) {
-      const member = await this.library.getMember(familyId, added.steamAccountId);
-      return { membership: 'already_member', member, collection: null };
-    }
-    return { membership: 'created', ...(await this.collect(familyId, added.steamAccountId)) };
-  }
-
-  /** Collects again for one member, through the same implementation as every other collection. */
-  async collectMember(familyId: string, steamAccountId: string): Promise<MemberCollection> {
-    await this.library.getMember(familyId, steamAccountId);
-    return this.collect(familyId, steamAccountId);
+    if (added.created) await this.collectIfUnsynced(familyId, added.steamAccountId);
+    return {
+      membership: added.created ? 'created' : 'already_member',
+      member: await this.library.getMember(familyId, added.steamAccountId),
+    };
   }
 
   async removeMember(familyId: string, steamAccountId: string): Promise<void> {
@@ -91,8 +81,9 @@ export class FamiliesService {
     }
   }
 
-  private async collect(familyId: string, steamAccountId: string): Promise<MemberCollection> {
-    const collection = await this.collectLibraries.collectOne(steamAccountId);
-    return { member: await this.library.getMember(familyId, steamAccountId), collection };
+  private async collectIfUnsynced(familyId: string, steamAccountId: string): Promise<void> {
+    const { lastSyncStatus, snapshot } = await this.library.getMember(familyId, steamAccountId);
+    if (isSynced(lastSyncStatus, snapshot, new Date())) return;
+    this.backgroundCollection.start(steamAccountId);
   }
 }

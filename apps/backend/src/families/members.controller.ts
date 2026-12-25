@@ -14,11 +14,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { type FamilyMember, GetFamilyLibrary } from '../library/application/get-family-library.ts';
 import { uuidPipe, ZodPipe } from '../shared/validation.ts';
-import {
-  type AddMemberResult,
-  FamiliesService,
-  type MemberCollection,
-} from './families.service.ts';
+import { type AddMemberResult, FamiliesService } from './families.service.ts';
 import { FamilyAccessGuard } from './family-access.guard.ts';
 
 const addMemberSchema = z.object(
@@ -48,15 +44,6 @@ export class MembersController {
     const result = await this.families.addMember(familyId, body.steamId64);
     if (result.membership === 'already_member') response.status(HttpStatus.OK);
     return result;
-  }
-
-  @Post(':steamAccountId/collection')
-  @HttpCode(HttpStatus.OK)
-  collect(
-    @Param('familyId') familyId: string,
-    @Param('steamAccountId', uuidPipe) steamAccountId: string,
-  ): Promise<MemberCollection> {
-    return this.families.collectMember(familyId, steamAccountId);
   }
 
   @Delete(':steamAccountId')

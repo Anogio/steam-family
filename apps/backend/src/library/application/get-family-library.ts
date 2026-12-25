@@ -7,9 +7,12 @@ import {
   type LibrarySort,
   type MemberRecord,
 } from '../infrastructure/library.repository.ts';
+import { BackgroundCollection } from './background-collection.ts';
 
 export interface FamilyMember extends MemberRecord {
   libraryState: LibraryState;
+  /** Whether a background collection is about to update this member's library. */
+  isCollecting: boolean;
 }
 
 export interface LibraryGame extends Omit<GameRecord, 'name'> {
@@ -25,13 +28,17 @@ export interface FamilyLibrary {
 
 @Injectable()
 export class GetFamilyLibrary {
-  constructor(private readonly library: LibraryRepository) {}
+  constructor(
+    private readonly library: LibraryRepository,
+    private readonly backgroundCollection: BackgroundCollection,
+  ) {}
 
   async listMembers(familyId: string): Promise<FamilyMember[]> {
     const members = await this.library.listMembers(familyId);
     return members.map((member) => ({
       ...member,
       libraryState: deriveLibraryState(member.lastSyncStatus, member.snapshot),
+      isCollecting: this.backgroundCollection.isRunning(member.steamAccountId),
     }));
   }
 

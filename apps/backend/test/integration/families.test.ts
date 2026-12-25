@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { FamiliesRepository } from '../../src/families/families.repository.ts';
 import { game } from '../support/fake-steam.ts';
-import { ALICE, BOB, CAROL, TestApp } from '../support/test-app.ts';
+import { ALICE, type ApiClient, BOB, CAROL, TestApp } from '../support/test-app.ts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -25,44 +25,92 @@ test('a first login followed by family creation makes the creator a member', asy
 });
 
 describe('adding a member', () => {
+  const add = async (path: string, client: ApiClient, steamId64 = BOB) =>
+    client.post(`${path}/members`, { steamId64 });
+
   test('creates the account and membership without a user, and collects only that account', async () => {
     const { client, path } = await createFamily();
+    await app.settle();
     app.steam.requestedLibraries.length = 0;
     app.steam.owns(BOB, game(10, 60));
 
-    const response = await client.post(`${path}/members`, { steamId64: BOB });
+    const response = await add(path, client);
+    await app.settle();
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
       membership: 'created',
-      collection: { kind: 'success', gameCount: 1 },
-      member: { steamId64: BOB, isRegistered: false, libraryState: 'collected' },
+      member: { steamId64: BOB, isRegistered: false },
+    });
+    expect((await client.get(`${path}/members`)).body[1]).toMatchObject({
+      libraryState: 'collected',
+      isCollecting: false,
+      snapshot: { gameCount: 1 },
     });
     expect(app.steam.requestedLibraries).toEqual([BOB]);
     expect(await app.query('SELECT 1 FROM users')).toHaveLength(1);
   });
 
+  test('answers while the library is still being collected', async () => {
+    const { client, path } = await createFamily();
+    await app.settle();
+    const steamAnswers = Promise.withResolvers<void>();
+    app.steam.onLibraryRequest = () => steamAnswers.promise;
+
+    const response = await add(path, client);
+    expect(response.body.member).toMatchObject({
+      isCollecting: true,
+      libraryState: 'never_collected',
+    });
+
+    steamAnswers.resolve();
+    await app.settle();
+    expect((await client.get(`${path}/members`)).body[1].isCollecting).toBe(false);
+  });
+
   test('is idempotent and does not collect again', async () => {
     const { client, path } = await createFamily();
-    await client.post(`${path}/members`, { steamId64: BOB });
+    await add(path, client);
+    await app.settle();
     app.steam.requestedLibraries.length = 0;
 
-    const response = await client.post(`${path}/members`, { steamId64: BOB });
+    const response = await add(path, client);
 
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ membership: 'already_member', collection: null });
+    expect(response.body).toMatchObject({
+      membership: 'already_member',
+      member: { isCollecting: false },
+    });
     expect(app.steam.requestedLibraries).toEqual([]);
     expect((await client.get(`${path}/members`)).body).toHaveLength(2);
+  });
+
+  test('collects an account known from another family only if its data is out of date', async () => {
+    const home = await createFamily(ALICE);
+    const other = await createFamily(CAROL);
+    await add(home.path, home.client);
+    await app.settle();
+    app.steam.requestedLibraries.length = 0;
+
+    const added = await add(other.path, other.client);
+    expect(added.body.member).toMatchObject({ libraryState: 'empty', isCollecting: false });
+    expect(app.steam.requestedLibraries).toEqual([]);
+
+    await other.client.delete(`${other.path}/members/${added.body.member.steamAccountId}`);
+    await app.query("UPDATE library_snapshots SET collected_at = collected_at - interval '2 days'");
+    await add(other.path, other.client);
+    await app.settle();
+    expect(app.steam.requestedLibraries).toEqual([BOB]);
   });
 
   test('keeps the membership when the library is private, without a snapshot', async () => {
     const { client, path } = await createFamily();
     app.steam.isPrivate(BOB);
-    const { status, body } = await client.post(`${path}/members`, { steamId64: BOB });
-    expect(status).toBe(201);
-    expect(body).toMatchObject({
-      collection: { kind: 'unavailable' },
-      member: { libraryState: 'unavailable', snapshot: null },
+    expect((await add(path, client)).status).toBe(201);
+    await app.settle();
+    expect((await client.get(`${path}/members`)).body[1]).toMatchObject({
+      libraryState: 'unavailable',
+      snapshot: null,
     });
   });
 
@@ -70,11 +118,12 @@ describe('adding a member', () => {
     const { client, path } = await createFamily();
     app.steam.profilesFail = true;
     app.steam.fails(BOB);
-    const { status, body } = await client.post(`${path}/members`, { steamId64: BOB });
-    expect(status).toBe(201);
-    expect(body).toMatchObject({
-      collection: { kind: 'error' },
-      member: { displayName: null, libraryState: 'never_collected', lastSyncStatus: 'error' },
+    expect((await add(path, client)).status).toBe(201);
+    await app.settle();
+    expect((await client.get(`${path}/members`)).body[1]).toMatchObject({
+      displayName: null,
+      libraryState: 'never_collected',
+      lastSyncStatus: 'error',
     });
   });
 
@@ -108,6 +157,7 @@ describe('removing a member', () => {
     const other = await createFamily(CAROL);
     const added = await home.client.post(`${home.path}/members`, { steamId64: BOB });
     await other.client.post(`${other.path}/members`, { steamId64: BOB });
+    await app.settle();
     const bobId = added.body.member.steamAccountId;
 
     expect((await home.client.delete(`${home.path}/members/${bobId}`)).status).toBe(204);
@@ -147,6 +197,7 @@ test('any member can rename and delete the family, which leaves global data in p
   const { client, path } = await createFamily();
   app.steam.owns(BOB, game(10, 60));
   await client.post(`${path}/members`, { steamId64: BOB });
+  await app.settle();
   const tag = await client.post(`${path}/tags`, { name: 'Co-op' });
   await client.put(`${path}/tags/${tag.body.id}/games/10`);
   const bob = await app.signIn(BOB);
@@ -181,6 +232,7 @@ describe('access control', () => {
     const { client, path } = await createFamily(ALICE);
     app.steam.owns(BOB, game(10, 60));
     const added = await client.post(`${path}/members`, { steamId64: BOB });
+    await app.settle();
     const memberPath = `${path}/members/${added.body.member.steamAccountId}`;
     const tag = await client.post(`${path}/tags`, { name: 'Co-op' });
     const tagPath = `${path}/tags/${tag.body.id}`;
@@ -192,7 +244,6 @@ describe('access control', () => {
       ['DELETE', path],
       ['GET', `${path}/members`],
       ['POST', `${path}/members`, { steamId64: CAROL }],
-      ['POST', `${memberPath}/collection`],
       ['DELETE', memberPath],
       ['GET', `${path}/library`],
       ['GET', `${path}/library/10`],

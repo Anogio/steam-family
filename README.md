@@ -45,8 +45,10 @@ Integration tests create their own databases and never touch your development da
 
 ## How collection works
 
-- `CollectLibraries` is the only code that collects a library. Adding a member, creating a family,
-  the "Collect now" button and the daily worker all call it.
+- `CollectLibraries` is the only code that collects a library. The daily worker calls it for every
+  member. Adding a member or creating a family calls it in the background, and only if the account
+  has no successful collection from the last 24 hours.
+- A background collection lives in the API process. If the process stops, the daily worker catches up.
 - A PostgreSQL advisory lock stops two processes from collecting the same account at once.
 - Each account has at most one snapshot per UTC day. A successful collection replaces that day's
   snapshot in one transaction. A failed one changes nothing.

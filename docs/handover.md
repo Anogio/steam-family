@@ -45,7 +45,7 @@ private library against the real Steam API. Private libraries are covered by tes
 - The last member of a family cannot leave. Delete the family instead.
 - Filtering by several tags shows games that have all of them.
 - Snapshot rows use a composite primary key instead of a separate id.
-- Added beyond the specification: a "Collect now" button, a name search and sorting by name.
+- Added beyond the specification: a name search and sorting by name.
 
 ## Known limitations
 

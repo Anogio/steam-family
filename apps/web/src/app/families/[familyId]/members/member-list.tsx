@@ -44,12 +44,6 @@ function MemberRow({ path, member, isCurrentUser, canRemove }: MemberRowProps) {
   const { pending, error, run } = useAction();
   const name = memberName(member);
 
-  const collect = () =>
-    run(async () => {
-      await callApi('POST', `${path}/collection`);
-      router.refresh();
-    });
-
   const remove = () =>
     run(async () => {
       await callApi('DELETE', path);
@@ -72,16 +66,17 @@ function MemberRow({ path, member, isCurrentUser, canRemove }: MemberRowProps) {
           )}
           {isCurrentUser && ' (you)'}
         </p>
-        <p className={ui.hint}>{describeLibrary(member)}</p>
+        <p className={ui.hint} aria-live="polite">
+          {describeLibrary(member)}
+          {member.libraryState === 'unavailable' &&
+            '. Its owner can make “Game details” public in Steam’s privacy settings.'}
+        </p>
         {error && (
           <p role="alert" className={ui.error}>
             {error}
           </p>
         )}
       </div>
-      <button type="button" className={ui.button} disabled={pending} onClick={collect}>
-        {pending ? 'Working…' : 'Collect now'}
-      </button>
       {canRemove && (
         <ConfirmButton
           label={isCurrentUser ? 'Leave' : 'Remove'}

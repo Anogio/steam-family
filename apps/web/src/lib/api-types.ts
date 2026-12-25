@@ -21,6 +21,8 @@ export interface Member {
   profileUrl: string | null;
   lastSyncStatus: 'success' | 'unavailable' | 'error' | null;
   libraryState: LibraryState;
+  /** Whether a background collection is about to update this member's library. */
+  isCollecting: boolean;
   snapshot: {
     collectedAt: string;
     gameCount: number;
@@ -56,12 +58,7 @@ export interface Tag {
   gameCount: number;
 }
 
-export interface Collection {
-  kind: 'success' | 'unavailable' | 'error' | 'already_running';
-}
-
 export interface AddMemberResult {
   membership: 'created' | 'already_member';
   member: Member;
-  collection: Collection | null;
 }

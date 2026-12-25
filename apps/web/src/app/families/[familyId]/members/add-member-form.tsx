@@ -5,7 +5,6 @@ import { type FormEvent, useId, useState } from 'react';
 import ui from '@/components/ui.module.css';
 import type { AddMemberResult } from '@/lib/api-types';
 import { callApi } from '@/lib/client-api';
-import { pluralize } from '@/lib/format';
 import { memberName } from '@/lib/library';
 import { useAction } from '@/lib/use-action';
 
@@ -47,7 +46,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
           required
         />
         <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={pending}>
-          {pending ? 'Collecting library…' : 'Add account'}
+          {pending ? 'Adding…' : 'Add account'}
         </button>
       </div>
       <p id={`${id}-hint`} className={ui.hint}>
@@ -63,17 +62,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
   );
 }
 
-function describeResult({ membership, member, collection }: AddMemberResult): string {
+function describeResult({ membership, member }: AddMemberResult): string {
   const name = memberName(member);
-  if (membership === 'already_member') return `${name} is already a member.`;
-  switch (collection?.kind) {
-    case 'success':
-      return `Added ${name} with ${pluralize(member.snapshot?.gameCount ?? 0, 'game')}.`;
-    case 'unavailable':
-      return `Added ${name}, but their library is private. They can make “Game details” public in Steam’s privacy settings.`;
-    case 'already_running':
-      return `Added ${name}. Their library is being collected right now.`;
-    default:
-      return `Added ${name}, but Steam did not return their library. We will try again tomorrow.`;
-  }
+  return membership === 'created' ? `Added ${name}.` : `${name} is already a member.`;
 }

@@ -64,6 +64,7 @@ export function isOwnershipUnknown(member: Member): boolean {
 export function describeLibrary(member: Member): string {
   const { snapshot, libraryState } = member;
   if (!snapshot) {
+    if (member.isCollecting) return 'Collecting library…';
     if (libraryState === 'unavailable') return 'Library is private';
     return member.lastSyncStatus === 'error' ? 'Collection failed' : 'Not collected yet';
   }

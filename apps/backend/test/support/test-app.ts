@@ -8,6 +8,8 @@ import { AppModule } from '../../src/app.module.ts';
 import { AuthService } from '../../src/auth/auth.service.ts';
 import { configureApp } from '../../src/configure-app.ts';
 import { DATABASE_POOL } from '../../src/database/database.provider.ts';
+import { BackgroundCollection } from '../../src/library/application/background-collection.ts';
+import { CollectLibraries } from '../../src/library/application/collect-libraries.ts';
 import { RunDailyCollection } from '../../src/library/application/run-daily-collection.ts';
 import { CollectionModule } from '../../src/library/collection.module.ts';
 import { SteamGateway } from '../../src/steam/application/steam-gateway.ts';
@@ -113,12 +115,22 @@ export class TestApp {
     return this.nest.get(RunDailyCollection).execute();
   }
 
+  collect(steamAccountId: string) {
+    return this.nest.get(CollectLibraries).collectOne(steamAccountId);
+  }
+
+  /** Waits for the collections started by earlier requests. */
+  settle(): Promise<void> {
+    return this.nest.get(BackgroundCollection).whenIdle();
+  }
+
   // biome-ignore lint/suspicious/noExplicitAny: test assertions read arbitrary columns
   async query(sql: string, params: unknown[] = []): Promise<any[]> {
     return (await this.pool.query(sql, params)).rows;
   }
 
   async reset(): Promise<void> {
+    await this.settle();
     this.steam.reset();
     await this.query(
       'TRUNCATE steam_accounts, games, families, family_tags, users, sessions CASCADE',

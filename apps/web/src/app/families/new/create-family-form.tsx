@@ -11,7 +11,7 @@ export function CreateFamilyForm() {
     <NameForm
       label="Family name"
       submitLabel="Create family"
-      pendingLabel="Collecting your library…"
+      pendingLabel="Creating family…"
       maxLength={60}
       onSubmit={async (name) => {
         const family = await callApi<Family>('POST', '/families', { name });
