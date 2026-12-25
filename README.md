@@ -71,9 +71,9 @@ Integration tests create their own databases and never touch your development da
 - "Unplayed by me" includes games that only other members own.
 - Members can write one note per game, with a thumbs up or down. Notes belong to the family, and stay
   when their author leaves.
-- The "New" tab lists notes and the games that are new to the family, newest first. A game is new when
-  every member who owns or owned it got it after joining. Dates are those of the collection that found
-  the game, up to a day late. Free games appear when someone first plays them, and games that were
+- The library has two views, "Games" and "New". "New" lists notes and the games that are new to the
+  family, newest first. A game is new when every member who owns or owned it got it after joining.
+  Dates are those of the collection that found the game, up to a day late. Free games appear when someone first plays them, and games that were
   hidden on Steam appear when their owner shows them again.
 - Filtering by several tags shows the games that have all of them.
 - The API searches, filters, sorts and returns 100 games at a time. With "Group by tag", each group

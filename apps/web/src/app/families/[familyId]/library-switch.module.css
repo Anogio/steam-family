@@ -1,0 +1,41 @@
+.switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  padding: 0.25rem;
+  border-radius: calc(var(--radius) + 0.25rem);
+  background: var(--sunken);
+}
+
+.switch a {
+  min-width: 7rem;
+  padding: 0.35rem 1.25rem;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.switch a:hover {
+  color: var(--ink);
+}
+
+.switch a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 15%);
+}
+
+@media (max-width: 40rem) {
+  .switch {
+    display: flex;
+    margin-bottom: 1rem;
+  }
+
+  .switch a {
+    flex: 1;
+  }
+}
