@@ -58,6 +58,16 @@ export interface Tag {
   gameCount: number;
 }
 
+export interface SteamProfile {
+  steamId64: string;
+  displayName: string;
+  avatarUrl: string | null;
+  profileUrl: string | null;
+}
+
+/** `unavailable` means the user's friend list is private on Steam. */
+export type FriendList = { kind: 'available'; friends: SteamProfile[] } | { kind: 'unavailable' };
+
 export interface AddMemberResult {
   membership: 'created' | 'already_member';
   member: Member;

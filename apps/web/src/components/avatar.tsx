@@ -19,5 +19,7 @@ export function Avatar({ url, name, size }: AvatarProps) {
       </span>
     );
   }
-  return <img src={url} alt="" width={size} height={size} className={styles.avatar} />;
+  return (
+    <img src={url} alt="" width={size} height={size} loading="lazy" className={styles.avatar} />
+  );
 }

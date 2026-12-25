@@ -1,6 +1,6 @@
 import { apiUrl } from './api-url';
 
-type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Its message is safe to show to the user. */
 export class ApiError extends Error {}

@@ -19,7 +19,7 @@ State on 2026-12-25. The application is deployed at
 | Real container images                                              | Locally                                 |
 | Migrations, health, redirect to Steam, rejection of a forged login | Production                              |
 | Worker start, database access, summary and exit code               | Production, with no accounts yet        |
-| Steam sign-in and collection of a real library | Production |
+| Steam sign-in and collection of a real library                     | Production                              |
 
 Not verified: a genuinely private library against the real Steam API. Private libraries are covered by
 tests with a fake Steam.
@@ -48,7 +48,9 @@ tests with a fake Steam.
 
 ## Known limitations
 
-- Members are added by SteamID64 only. Accepting profile links would be a useful next step.
+- Steam's API has no search by display name. Members are found among the signed-in user's Steam
+  friends, which needs a public friend list, or by profile link, custom URL name or SteamID64.
+- "Friends only" libraries cannot be read: Steam sign-in gives no access to a user's data.
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.

@@ -26,7 +26,7 @@ export default async function MembersPage({ params }: PageProps<'/families/[fami
       </section>
       <section className={ui.section}>
         <h2>Add a Steam account</h2>
-        <AddMemberForm familyId={familyId} />
+        <AddMemberForm familyId={familyId} members={members} />
       </section>
       <section className={ui.section}>
         <h2>Family settings</h2>
