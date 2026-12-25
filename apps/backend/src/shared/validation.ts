@@ -1,6 +1,6 @@
-import type { PipeTransform } from '@nestjs/common';
+import { HttpStatus, type PipeTransform } from '@nestjs/common';
 import { z } from 'zod';
-import { InvalidInputError } from './errors.ts';
+import { AppError } from './errors.ts';
 
 export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.infer<T>> {
   constructor(private readonly schema: T) {}
@@ -9,7 +9,11 @@ export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.in
     const result = this.schema.safeParse(value);
     if (!result.success) {
       const issue = result.error.issues[0];
-      throw new InvalidInputError('INVALID_INPUT', issue?.message ?? 'Invalid input');
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_INPUT',
+        issue?.message ?? 'Invalid input',
+      );
     }
     return result.data;
   }

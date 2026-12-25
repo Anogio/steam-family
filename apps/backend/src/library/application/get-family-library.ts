@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { NotFoundError } from '../../shared/errors.ts';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AppError } from '../../shared/errors.ts';
 import { deriveLibraryState, type LibraryState } from '../domain/library-state.ts';
 import {
   type GameRecord,
@@ -45,7 +45,7 @@ export class GetFamilyLibrary {
   async getMember(familyId: string, steamAccountId: string): Promise<FamilyMember> {
     const members = await this.listMembers(familyId);
     const member = members.find((candidate) => candidate.steamAccountId === steamAccountId);
-    if (!member) throw new NotFoundError('MEMBER_NOT_FOUND', 'Member not found');
+    if (!member) throw new AppError(HttpStatus.NOT_FOUND, 'MEMBER_NOT_FOUND', 'Member not found');
     return member;
   }
 
@@ -66,7 +66,9 @@ export class GetFamilyLibrary {
       tagIds: [],
       appid,
     });
-    if (!game) throw new NotFoundError('GAME_NOT_FOUND', 'Game not found in this library');
+    if (!game) {
+      throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found in this library');
+    }
     return withDisplayName(game);
   }
 }

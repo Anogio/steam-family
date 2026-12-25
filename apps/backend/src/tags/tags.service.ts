@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { GamesRepository } from '../games/games.repository.ts';
-import { NotFoundError } from '../shared/errors.ts';
+import { AppError } from '../shared/errors.ts';
 import { type FamilyTag, TagsRepository } from './tags.repository.ts';
 
 @Injectable()
@@ -29,7 +29,7 @@ export class TagsService {
   async assign(familyId: string, tagId: string, appid: number): Promise<void> {
     if (!(await this.tags.belongsToFamily(familyId, tagId))) throw tagNotFound();
     if (!(await this.games.exists(appid))) {
-      throw new NotFoundError('GAME_NOT_FOUND', 'Game not found');
+      throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found');
     }
     if (!(await this.tags.assign(tagId, appid))) throw tagNotFound();
   }
@@ -40,6 +40,6 @@ export class TagsService {
   }
 }
 
-function tagNotFound(): NotFoundError {
-  return new NotFoundError('TAG_NOT_FOUND', 'Tag not found');
+function tagNotFound(): AppError {
+  return new AppError(HttpStatus.NOT_FOUND, 'TAG_NOT_FOUND', 'Tag not found');
 }

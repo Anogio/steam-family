@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, sql } from 'drizzle-orm';
 import {
   DATABASE,
@@ -7,7 +7,7 @@ import {
   isUniqueViolation,
 } from '../database/database.provider.ts';
 import { FAMILY_TAG_NAME_UNIQUE, familyTagGames, familyTags } from '../database/schema/index.ts';
-import { ConflictError } from '../shared/errors.ts';
+import { AppError } from '../shared/errors.ts';
 
 export interface FamilyTag {
   id: string;
@@ -97,7 +97,11 @@ async function rejectDuplicateName<T>(write: () => Promise<T>): Promise<T> {
     return await write();
   } catch (error) {
     if (isUniqueViolation(error, FAMILY_TAG_NAME_UNIQUE)) {
-      throw new ConflictError('TAG_NAME_TAKEN', 'A tag with this name already exists');
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        'TAG_NAME_TAKEN',
+        'A tag with this name already exists',
+      );
     }
     throw error;
   }

@@ -1,6 +1,6 @@
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.guard.ts';
-import { NotFoundError } from '../shared/errors.ts';
+import { AppError } from '../shared/errors.ts';
 import { uuidPipe } from '../shared/validation.ts';
 import { FamiliesRepository } from './families.repository.ts';
 
@@ -14,6 +14,6 @@ export class FamilyAccessGuard implements CanActivate {
     const familyId = uuidPipe.transform(request.params.familyId);
     if (await this.families.isMember(familyId, request.user.steamAccountId)) return true;
     // The same answer as for a family that does not exist, so IDs cannot be probed.
-    throw new NotFoundError('FAMILY_NOT_FOUND', 'Family not found');
+    throw new AppError(HttpStatus.NOT_FOUND, 'FAMILY_NOT_FOUND', 'Family not found');
   }
 }

@@ -1,33 +1,7 @@
-export class NotFoundError extends Error {
+/** An expected failure. Its message is shown to the user. */
+export class AppError extends Error {
   constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-export class ConflictError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-export class InvalidInputError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-/** Something this application depends on is not answering. */
-export class UnavailableError extends Error {
-  constructor(
+    readonly status: number,
     readonly code: string,
     message: string,
   ) {

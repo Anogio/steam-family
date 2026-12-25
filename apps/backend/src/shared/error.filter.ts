@@ -7,13 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import {
-  ConflictError,
-  describeError,
-  InvalidInputError,
-  NotFoundError,
-  UnavailableError,
-} from './errors.ts';
+import { SteamApiError } from '../steam/application/steam-gateway.ts';
+import { AppError, describeError } from './errors.ts';
 
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -26,17 +21,14 @@ export class ErrorFilter implements ExceptionFilter {
   }
 
   private describe(error: unknown): { status: number; code: string; message: string } {
-    if (error instanceof NotFoundError) {
-      return { status: HttpStatus.NOT_FOUND, code: error.code, message: error.message };
-    }
-    if (error instanceof ConflictError) {
-      return { status: HttpStatus.CONFLICT, code: error.code, message: error.message };
-    }
-    if (error instanceof InvalidInputError) {
-      return { status: HttpStatus.BAD_REQUEST, code: error.code, message: error.message };
-    }
-    if (error instanceof UnavailableError) {
-      return { status: HttpStatus.SERVICE_UNAVAILABLE, code: error.code, message: error.message };
+    if (error instanceof AppError) return error;
+    if (error instanceof SteamApiError) {
+      this.logger.warn({ event: 'steam_request_failed', reason: describeError(error) });
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        code: 'STEAM_UNAVAILABLE',
+        message: 'Steam is not answering. Try again in a moment.',
+      };
     }
     if (error instanceof HttpException) {
       const status = error.getStatus();
