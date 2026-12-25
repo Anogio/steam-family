@@ -9,7 +9,7 @@ const game = (appid: number, playtimeForever: number): SteamGame => ({
   playtimeForever,
   playtime2weeks: null,
 });
-const nothing = { owned: [], recentlyPlayed: [], fullHistory: [], previous: [] };
+const nothing = { owned: [], borrowed: [], fullHistory: [], previous: [] };
 const minutes = (entries: { appid: number; playtimeForever: number; isOwned: boolean }[]) =>
   entries.map((entry) => [entry.appid, entry.playtimeForever, entry.isOwned]);
 
@@ -17,7 +17,7 @@ describe('mergeLibrary', () => {
   test('keeps the highest playtime known for a borrowed game, and its name', () => {
     const [entry] = mergeLibrary({
       ...nothing,
-      recentlyPlayed: [game(1, 20)],
+      borrowed: [game(1, 20)],
       fullHistory: [{ appid: 1, playtimeForever: 30 }],
       previous: [{ appid: 1, playtimeForever: 10, isOwned: false }],
     });
@@ -28,7 +28,7 @@ describe('mergeLibrary', () => {
     const merged = mergeLibrary({
       ...nothing,
       owned: [game(1, 50)],
-      recentlyPlayed: [game(1, 60)],
+      borrowed: [game(1, 60)],
       previous: [{ appid: 1, playtimeForever: 40, isOwned: false }],
     });
     expect(minutes(merged)).toEqual([[1, 50, true]]);

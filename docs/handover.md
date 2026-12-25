@@ -29,8 +29,10 @@ Private libraries were also checked against the real Steam API, with accounts th
   key read its owner's data. That account cannot be used to test the private library case.
 - **The key also reads "friends only" libraries of its owner's friends.** Changing the key to another
   account's can therefore make some libraries unavailable. Friend lists get no such exception.
-- **Borrowed games** are missing from the owned games. Steam lists them among the games played in the
-  last two weeks, so their totals are carried over from one snapshot to the next.
+- **Borrowed games** are missing from the owned games by default. `include_family_licenses=true`, which
+  Steam does not document, adds those that were played, with their total playtime. `game_count` leaves
+  them out. This was only checked with members of one Steam family.
+- **Some played free games** are listed by neither, such as Team Fortress 2 for one account.
 - **The key also returns everything its owner ever played** (`ClientGetLastPlayedTimes`, which Steam
   does not document). The answer names no account, so it is matched by comparing playtime. The
   collection works without it.
@@ -64,8 +66,7 @@ Private libraries were also checked against the real Steam API, with accounts th
   friends, which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - "Friends only" libraries can be read only for Steam friends of the API key's owner. Steam sign-in
   gives no access to a user's data.
-- Borrowed games last played more than two weeks before an account's first collection are unknown until
-  they are played again, except for the owner of the API key.
+- The playtime of some free games is only known for the owner of the API key.
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.

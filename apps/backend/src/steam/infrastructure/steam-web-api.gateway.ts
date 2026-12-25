@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   type FriendIdsResult,
   type GamePlaytime,
-  type OwnedGamesResult,
+  type LibraryResult,
   SteamApiError,
   type SteamGame,
   SteamGateway,
@@ -24,14 +24,11 @@ const gameSchema = z.object({
   img_icon_url: z.string().optional(),
   playtime_forever: minutes,
   playtime_2weeks: minutes.optional(),
+  family_shared: z.boolean().default(false),
 });
 
-const ownedGamesSchema = z.object({
+const librarySchema = z.object({
   response: z.object({ game_count: minutes.optional(), games: z.array(gameSchema).optional() }),
-});
-
-const recentGamesSchema = z.object({
-  response: z.object({ games: z.array(gameSchema).default([]) }),
 });
 
 const keyOwnerPlaytimeSchema = z.object({
@@ -134,7 +131,7 @@ export class SteamWebApiGateway extends SteamGateway {
     return response.success === NO_MATCH ? undefined : response.steamid;
   }
 
-  async getOwnedGames(steamId64: string): Promise<OwnedGamesResult> {
+  async getLibrary(steamId64: string): Promise<LibraryResult> {
     const { response } = await this.request(
       '/IPlayerService/GetOwnedGames/v1/',
       {
@@ -143,8 +140,10 @@ export class SteamWebApiGateway extends SteamGateway {
         include_played_free_games: 'true',
         // By default Steam silently leaves out games it has not vetted yet.
         skip_unvetted_apps: 'false',
+        // Undocumented. Adds the games played through family sharing.
+        include_family_licenses: 'true',
       },
-      ownedGamesSchema,
+      librarySchema,
       LIBRARY_POLICY,
     );
 
@@ -155,20 +154,17 @@ export class SteamWebApiGateway extends SteamGateway {
     }
     const games = response.games ?? [];
     const uniqueAppids = new Set(games.map((game) => game.appid));
-    if (games.length !== response.game_count || uniqueAppids.size !== games.length) {
+    const owned = games.filter((game) => !game.family_shared);
+    // The count leaves out borrowed games.
+    if (owned.length !== response.game_count || uniqueAppids.size !== games.length) {
       throw new SteamApiError('Steam returned an incomplete library');
     }
-    return { kind: 'available', games: games.map(toSteamGame) };
-  }
-
-  async getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]> {
-    const { response } = await this.request(
-      '/IPlayerService/GetRecentlyPlayedGames/v1/',
-      { steamid: steamId64 },
-      recentGamesSchema,
-      LIBRARY_POLICY,
-    );
-    return response.games.map(toSteamGame);
+    const borrowed = games.filter((game) => game.family_shared);
+    return {
+      kind: 'available',
+      owned: owned.map(toSteamGame),
+      borrowed: borrowed.map(toSteamGame),
+    };
   }
 
   async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {

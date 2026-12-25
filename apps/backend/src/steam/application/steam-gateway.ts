@@ -16,7 +16,14 @@ export interface SteamGame {
 }
 
 /** `unavailable` means Steam answered but withheld the library, which is never an empty library. */
-export type OwnedGamesResult = { kind: 'available'; games: SteamGame[] } | { kind: 'unavailable' };
+export type LibraryResult =
+  | {
+      kind: 'available';
+      owned: SteamGame[];
+      /** Games played through family sharing. */
+      borrowed: SteamGame[];
+    }
+  | { kind: 'unavailable' };
 
 /** Total playtime on one game, in minutes. */
 export interface GamePlaytime {
@@ -38,9 +45,7 @@ export abstract class SteamGateway {
   abstract getFriendIds(steamId64: string): Promise<FriendIdsResult>;
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
-  abstract getOwnedGames(steamId64: string): Promise<OwnedGamesResult>;
-  /** Games of the last two weeks, borrowed ones included. Empty when the account hides them. */
-  abstract getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]>;
+  abstract getLibrary(steamId64: string): Promise<LibraryResult>;
   /** Everything the API key's owner ever played, borrowed games included. Steam never says who. */
   abstract getKeyOwnerPlaytime(): Promise<GamePlaytime[]>;
 }

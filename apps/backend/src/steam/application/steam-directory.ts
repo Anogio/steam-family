@@ -60,7 +60,7 @@ export class SteamDirectory {
     if (!isSteamId64(steamId64)) {
       throw new InvalidInputError('INVALID_STEAM_ID', 'Enter a valid SteamID64');
     }
-    const { kind } = await this.askSteam(() => this.steam.getOwnedGames(steamId64));
+    const { kind } = await this.askSteam(() => this.steam.getLibrary(steamId64));
     return { kind };
   }
 

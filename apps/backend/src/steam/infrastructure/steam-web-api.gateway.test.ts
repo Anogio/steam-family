@@ -16,7 +16,7 @@ function gatewayAnswering(...answers: (Response | Error)[]) {
 
 const json = (body: unknown) => Response.json(body);
 
-describe('getOwnedGames', () => {
+describe('getLibrary', () => {
   test('maps games and keeps missing values unknown', async () => {
     const { gateway } = gatewayAnswering(
       json({
@@ -29,9 +29,10 @@ describe('getOwnedGames', () => {
         },
       }),
     );
-    expect(await gateway.getOwnedGames(ID)).toEqual({
+    expect(await gateway.getLibrary(ID)).toEqual({
       kind: 'available',
-      games: [
+      borrowed: [],
+      owned: [
         {
           appid: 10,
           name: 'A',
@@ -44,12 +45,34 @@ describe('getOwnedGames', () => {
     });
   });
 
+  test('separates borrowed games, which the count leaves out', async () => {
+    const { gateway } = gatewayAnswering(
+      json({
+        response: {
+          game_count: 1,
+          games: [
+            { appid: 10, playtime_forever: 5 },
+            { appid: 20, playtime_forever: 90, family_shared: true },
+          ],
+        },
+      }),
+    );
+    expect(await gateway.getLibrary(ID)).toMatchObject({
+      owned: [{ appid: 10 }],
+      borrowed: [{ appid: 20, playtimeForever: 90 }],
+    });
+  });
+
   test('tells an empty library from a private one', async () => {
     const empty = gatewayAnswering(json({ response: { game_count: 0 } }));
-    expect(await empty.gateway.getOwnedGames(ID)).toEqual({ kind: 'available', games: [] });
+    expect(await empty.gateway.getLibrary(ID)).toEqual({
+      kind: 'available',
+      owned: [],
+      borrowed: [],
+    });
 
     const hidden = gatewayAnswering(json({ response: {} }));
-    expect(await hidden.gateway.getOwnedGames(ID)).toEqual({ kind: 'unavailable' });
+    expect(await hidden.gateway.getLibrary(ID)).toEqual({ kind: 'unavailable' });
     expect(hidden.fetchFn).toHaveBeenCalledTimes(1);
   });
 
@@ -76,13 +99,13 @@ describe('getOwnedGames', () => {
     ],
   ])('rejects %s', async (_label, body) => {
     const { gateway, fetchFn } = gatewayAnswering(json(body));
-    await expect(gateway.getOwnedGames(ID)).rejects.toBeInstanceOf(SteamApiError);
+    await expect(gateway.getLibrary(ID)).rejects.toBeInstanceOf(SteamApiError);
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   test('rejects a successful response that is not JSON', async () => {
     const { gateway } = gatewayAnswering(new Response('<html>'));
-    await expect(gateway.getOwnedGames(ID)).rejects.toBeInstanceOf(SteamApiError);
+    await expect(gateway.getLibrary(ID)).rejects.toBeInstanceOf(SteamApiError);
   });
 
   test('retries transient failures', async () => {
@@ -91,43 +114,27 @@ describe('getOwnedGames', () => {
       new TypeError('fetch failed'),
       json({ response: { game_count: 0 } }),
     );
-    expect(await gateway.getOwnedGames(ID)).toEqual({ kind: 'available', games: [] });
+    expect(await gateway.getLibrary(ID)).toEqual({ kind: 'available', owned: [], borrowed: [] });
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 
   test('gives up after three attempts', async () => {
     const { gateway, fetchFn } = gatewayAnswering(new Response('', { status: 429 }));
-    await expect(gateway.getOwnedGames(ID)).rejects.toThrow('HTTP 429');
+    await expect(gateway.getLibrary(ID)).rejects.toThrow('HTTP 429');
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 
   test('treats a rejected API key as an error, not as a private library', async () => {
     const { gateway, fetchFn } = gatewayAnswering(new Response('', { status: 401 }));
-    await expect(gateway.getOwnedGames(ID)).rejects.toThrow('HTTP 401');
+    await expect(gateway.getLibrary(ID)).rejects.toThrow('HTTP 401');
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   test('never puts the API key in the URL', async () => {
     const { gateway, fetchFn } = gatewayAnswering(json({ response: {} }));
-    await gateway.getOwnedGames(ID);
+    await gateway.getLibrary(ID);
     expect(String(fetchFn.mock.calls[0]?.[0])).not.toContain('secret-key');
   });
-});
-
-test('getRecentlyPlayedGames maps games, and hidden ones are an empty list', async () => {
-  const { gateway } = gatewayAnswering(
-    json({
-      response: {
-        total_count: 1,
-        games: [{ appid: 10, name: 'A', playtime_forever: 90, playtime_2weeks: 30 }],
-      },
-    }),
-    json({ response: {} }),
-  );
-  expect(await gateway.getRecentlyPlayedGames(ID)).toEqual([
-    { appid: 10, name: 'A', iconUrl: null, playtimeForever: 90, playtime2weeks: 30 },
-  ]);
-  expect(await gateway.getRecentlyPlayedGames(ID)).toEqual([]);
 });
 
 test('getKeyOwnerPlaytime rejects an answer without games', async () => {

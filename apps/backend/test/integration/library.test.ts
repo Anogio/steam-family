@@ -86,7 +86,7 @@ describe('borrowed games', () => {
     ).snapshot;
 
   test('count like any other playtime, without counting as owned', async () => {
-    app.steam.recentlyPlayed(ALICE, game(10, 100, 5), game(30, 40, 7));
+    app.steam.borrows(ALICE, game(30, 40, 7));
     await app.collect(aliceId);
     const { body } = await client.get(`${path}/library/30`);
     expect(body).toMatchObject({ playtimeForever: 540, playtime2weeks: 7 });
@@ -98,9 +98,9 @@ describe('borrowed games', () => {
   });
 
   test('keep their playtime after Steam stops listing them', async () => {
-    app.steam.recentlyPlayed(ALICE, game(30, 40, 7));
+    app.steam.borrows(ALICE, game(30, 40, 7));
     await app.collect(aliceId);
-    app.steam.recentlyPlayed(ALICE);
+    app.steam.borrows(ALICE);
     await app.query('UPDATE library_snapshots SET snapshot_date = snapshot_date - 1');
     await app.collect(aliceId);
     // A second collection on the same day replaces the snapshot that it reads from.
@@ -110,7 +110,7 @@ describe('borrowed games', () => {
   });
 
   test('are left out when no member owns them', async () => {
-    app.steam.recentlyPlayed(ALICE, game(30, 40, 7), game(77, 40, 7));
+    app.steam.borrows(ALICE, game(30, 40, 7), game(77, 40, 7));
     await app.collect(aliceId);
     expect(appids((await client.get(`${path}/library`)).body)).toEqual([30, 10, 20]);
     expect((await client.get(`${path}/library/77`)).status).toBe(404);

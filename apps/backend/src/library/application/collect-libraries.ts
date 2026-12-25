@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AccountLock } from '../../database/account-lock.ts';
 import { describeError } from '../../shared/errors.ts';
-import { SteamGateway } from '../../steam/application/steam-gateway.ts';
+import { type GamePlaytime, SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import type { CollectionOutcome } from '../domain/collection-report.ts';
 import { isHistoryOf, mergeLibrary } from '../domain/played-games.ts';
@@ -62,30 +62,29 @@ export class CollectLibraries {
     if (!account) throw new Error('Steam account not found');
     await this.accounts.recordSyncAttempt(account.id, new Date());
 
-    const library = await this.steam.getOwnedGames(account.steamId64);
+    const library = await this.steam.getLibrary(account.steamId64);
     if (library.kind === 'unavailable') {
       await this.accounts.recordSyncStatus(account.id, 'unavailable');
       return { kind: 'unavailable' };
     }
-    const owned = library.games;
-    const [recentlyPlayed, keyOwnerPlaytime, previous] = await Promise.all([
-      this.orNothing(account.id, this.steam.getRecentlyPlayedGames(account.steamId64)),
-      this.orNothing(account.id, this.steam.getKeyOwnerPlaytime()),
+    const { owned, borrowed } = library;
+    const [keyOwnerPlaytime, previous] = await Promise.all([
+      this.findKeyOwnerPlaytime(account.id),
       this.snapshots.findLatestEntries(account.id),
     ]);
     const fullHistory = isHistoryOf(owned, keyOwnerPlaytime) ? keyOwnerPlaytime : [];
-    const entries = mergeLibrary({ owned, recentlyPlayed, fullHistory, previous });
+    const entries = mergeLibrary({ owned, borrowed, fullHistory, previous });
     await this.snapshots.saveDailySnapshot(account.id, entries, new Date());
     return { kind: 'success', gameCount: owned.length };
   }
 
-  /** Borrowed games are an addition: without them, the owned games are still worth saving. */
-  private async orNothing<T>(steamAccountId: string, request: Promise<T[]>): Promise<T[]> {
+  /** Only an addition: without it, the rest of the library is still worth saving. */
+  private async findKeyOwnerPlaytime(steamAccountId: string): Promise<GamePlaytime[]> {
     try {
-      return await request;
+      return await this.steam.getKeyOwnerPlaytime();
     } catch (error) {
       this.logger.warn({
-        event: 'borrowed_games_not_collected',
+        event: 'key_owner_playtime_not_collected',
         steamAccountId,
         reason: describeError(error),
       });

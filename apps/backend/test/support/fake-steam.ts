@@ -1,14 +1,14 @@
 import {
   type FriendIdsResult,
   type GamePlaytime,
-  type OwnedGamesResult,
+  type LibraryResult,
   SteamApiError,
   type SteamGame,
   SteamGateway,
   type SteamProfile,
 } from '../../src/steam/application/steam-gateway.ts';
 
-type Library = OwnedGamesResult | 'failing';
+type Library = LibraryResult | 'failing';
 
 export function game(appid: number, playtimeForever: number, playtime2weeks?: number): SteamGame {
   return {
@@ -25,7 +25,7 @@ export class FakeSteam extends SteamGateway {
   private readonly friends = new Map<string, string[]>();
   /** Account by custom URL name. */
   readonly customUrls = new Map<string, string>();
-  private readonly recentGames = new Map<string, SteamGame[]>();
+  private readonly borrowedGames = new Map<string, SteamGame[]>();
   /** `failing` stands for an endpoint that Steam changed or removed. */
   keyOwnerPlaytime: GamePlaytime[] | 'failing' = [];
   readonly unknownProfiles = new Set<string>();
@@ -38,7 +38,7 @@ export class FakeSteam extends SteamGateway {
   reset(): void {
     this.libraries.clear();
     this.friends.clear();
-    this.recentGames.clear();
+    this.borrowedGames.clear();
     this.keyOwnerPlaytime = [];
     this.customUrls.clear();
     this.unknownProfiles.clear();
@@ -48,12 +48,12 @@ export class FakeSteam extends SteamGateway {
   }
 
   owns(steamId64: string, ...games: SteamGame[]): void {
-    this.libraries.set(steamId64, { kind: 'available', games });
+    this.libraries.set(steamId64, { kind: 'available', owned: games, borrowed: [] });
   }
 
-  /** Replaces the games of the last two weeks, owned or not. */
-  recentlyPlayed(steamId64: string, ...games: SteamGame[]): void {
-    this.recentGames.set(steamId64, games);
+  /** Replaces the games played through family sharing. */
+  borrows(steamId64: string, ...games: SteamGame[]): void {
+    this.borrowedGames.set(steamId64, games);
   }
 
   isPrivate(steamId64: string): void {
@@ -90,21 +90,18 @@ export class FakeSteam extends SteamGateway {
       }));
   }
 
-  async getRecentlyPlayedGames(steamId64: string): Promise<SteamGame[]> {
-    return this.recentGames.get(steamId64) ?? [];
-  }
-
   async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {
     if (this.keyOwnerPlaytime === 'failing')
       throw new SteamApiError('Steam answered with HTTP 404');
     return this.keyOwnerPlaytime;
   }
 
-  async getOwnedGames(steamId64: string): Promise<OwnedGamesResult> {
+  async getLibrary(steamId64: string): Promise<LibraryResult> {
     this.requestedLibraries.push(steamId64);
     await this.onLibraryRequest();
-    const library = this.libraries.get(steamId64) ?? { kind: 'available', games: [] };
+    const library = this.libraries.get(steamId64) ?? { kind: 'available', owned: [], borrowed: [] };
     if (library === 'failing') throw new SteamApiError('Steam could not be reached');
-    return library;
+    if (library.kind === 'unavailable') return library;
+    return { ...library, borrowed: this.borrowedGames.get(steamId64) ?? [] };
   }
 }

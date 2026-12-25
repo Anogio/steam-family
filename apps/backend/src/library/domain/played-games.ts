@@ -11,25 +11,25 @@ export interface PreviousEntry extends GamePlaytime {
 
 interface PlaySources {
   owned: SteamGame[];
-  recentlyPlayed: SteamGame[];
-  /** Complete, but only known for the owner of the API key. */
+  borrowed: SteamGame[];
+  /** Only known for the owner of the API key. Also covers free games that Steam lists nowhere else. */
   fullHistory: GamePlaytime[];
   previous: PreviousEntry[];
 }
 
 /**
- * Steam lists borrowed games for two weeks only, so their playtime is carried over from the
- * previous snapshot.
+ * Playtime on games that are not owned is carried over from the previous snapshot, because Steam may
+ * stop listing them, for example when the account leaves its Steam family.
  */
 export function mergeLibrary(sources: PlaySources): LibraryEntry[] {
-  const { owned, recentlyPlayed, fullHistory, previous } = sources;
+  const { owned, fullHistory, previous } = sources;
   const carriedOver = startedHidingPlaytime(owned, previous)
     ? []
     : previous.filter((game) => !game.isOwned);
   const ownedAppids = new Set(owned.map((game) => game.appid));
   const borrowed = new Map<number, LibraryEntry>();
   for (const game of [
-    ...recentlyPlayed,
+    ...sources.borrowed,
     ...[...fullHistory, ...carriedOver].map(withoutMetadata),
   ]) {
     if (ownedAppids.has(game.appid) || game.playtimeForever === 0) continue;
