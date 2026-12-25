@@ -60,7 +60,10 @@ export default defineRailway(() => {
     },
     healthcheck: '/',
     healthcheckTimeout: 60,
-    domains: [{ domain: webDomain, port: 3000 }],
+    domains: [
+      { domain: webDomain, port: 3000 },
+      { domain: `www.${webDomain}`, port: 3000 },
+    ],
     env: {
       NODE_ENV: 'production',
       PORT: '3000',

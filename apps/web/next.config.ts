@@ -8,6 +8,16 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www\\.(?<site>.+)' }],
+        destination: 'https://:site/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

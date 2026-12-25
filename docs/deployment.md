@@ -22,8 +22,10 @@ migration must stay compatible with the worker and frontend versions that are st
 
 ## Domains
 
-`.railway/railway.ts` declares both domains, but Railway cannot create them from that file. Register a
+`.railway/railway.ts` declares the domains, but Railway cannot create them from that file. Register a
 new domain first with `railway domain <domain> --service <service> --port <port>`.
+
+The frontend redirects `www.steam-family.anog.fr` to `steam-family.anog.fr`.
 
 Each domain needs a `CNAME` record for traffic and a `TXT`
 record that proves ownership. Railway then issues the certificate by itself. To see the records and
@@ -31,6 +33,7 @@ their state:
 
 ```bash
 railway domain status steam-family.anog.fr --service web
+railway domain status www.steam-family.anog.fr --service web
 railway domain status api.steam-family.anog.fr --service backend
 ```
 
