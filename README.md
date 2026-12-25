@@ -78,6 +78,7 @@ Integration tests create their own databases and never touch your development da
 - Filtering by several tags shows the games that have all of them.
 - The API searches, filters, sorts and returns 100 games at a time. With "Group by tag", each group
   is a list of its own, so a game with several tags appears in several groups.
+- The site can be installed as an app on phones and computers. It still needs a connection.
 - Any Steam user can sign in and create families. Every member has the same rights. The last one cannot
   leave: they delete the family instead.
 - The playtime of past days is kept, although nothing shows it yet. It grows by about one row per

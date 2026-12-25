@@ -12,11 +12,12 @@ const LOGIN_ERRORS: Record<string, string> = {
 const BAR_SHARES = [46, 27, 18, 9];
 
 export default async function HomePage({ searchParams }: PageProps<'/'>) {
+  const { error, view } = await searchParams;
   if (await findCurrentUser()) {
     const [family] = await getFamilies();
-    redirect(family ? `/families/${family.id}` : '/families/new');
+    if (!family) redirect('/families/new');
+    redirect(`/families/${family.id}${view === 'new' ? '/new' : ''}`);
   }
-  const { error } = await searchParams;
   const message = typeof error === 'string' ? LOGIN_ERRORS[error] : undefined;
 
   return (
