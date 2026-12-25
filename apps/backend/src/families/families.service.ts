@@ -20,7 +20,7 @@ export class FamiliesService {
     const memberIds = await this.importAccounts.execute([...new Set(steamId64s)]);
     // Unlike the people they add, creators may keep their own library private.
     await this.collectLibraries.collectOne(creator.steamAccountId);
-    await this.refreshStoreDetails.execute();
+    await this.refreshStoreDetails.execute('quick');
     return this.families.create(name, creator, memberIds);
   }
 
@@ -45,7 +45,7 @@ export class FamiliesService {
   /** Adding someone who is already a member only updates their library. */
   async addMember(familyId: string, steamId64: string): Promise<void> {
     const accountIds = await this.importAccounts.execute([steamId64]);
-    await this.refreshStoreDetails.execute();
+    await this.refreshStoreDetails.execute('quick');
     if (!(await this.families.addMembers(familyId, accountIds))) throw familyNotFound();
   }
 

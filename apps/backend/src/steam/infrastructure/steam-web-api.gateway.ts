@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   type FriendIdsResult,
   type LibraryResult,
+  type Patience,
   SteamApiError,
   type SteamGame,
   SteamGateway,
@@ -107,6 +108,10 @@ interface RequestPolicy {
 
 /** Libraries can be large, so they get more time. */
 const INTERACTIVE_POLICY: RequestPolicy = { timeoutMs: 3_000, retryDelaysMs: [500] };
+const PATIENT_POLICY: RequestPolicy = {
+  timeoutMs: 6_000,
+  retryDelaysMs: [5_000, 15_000, 30_000, 60_000],
+};
 const LIBRARY_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500, 1_000] };
 
 class TransientSteamError extends SteamApiError {}
@@ -205,11 +210,12 @@ export class SteamWebApiGateway extends SteamGateway {
     };
   }
 
-  async getStoreDetails(appids: number[]): Promise<StoreDetails[]> {
+  async getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]> {
     const { response } = await this.requestStoreItems(
       appids,
       { include_assets: true },
       storeDetailsSchema,
+      patience === 'patient' ? PATIENT_POLICY : INTERACTIVE_POLICY,
     );
     return response.store_items
       .filter((item) => item.appid > 0)
@@ -228,6 +234,7 @@ export class SteamWebApiGateway extends SteamGateway {
       appids,
       { include_reviews: true },
       reviewsSchema,
+      INTERACTIVE_POLICY,
     );
     return response.store_items.flatMap(({ appid: id, reviews }) => {
       const summary = reviews?.summary_filtered;
@@ -246,6 +253,7 @@ export class SteamWebApiGateway extends SteamGateway {
     appids: number[],
     dataRequest: Record<string, boolean>,
     schema: T,
+    policy: RequestPolicy,
   ): Promise<z.infer<T>> {
     return this.request(
       '/IStoreBrowseService/GetItems/v1/',
@@ -257,7 +265,7 @@ export class SteamWebApiGateway extends SteamGateway {
         }),
       },
       schema,
-      INTERACTIVE_POLICY,
+      policy,
     );
   }
 

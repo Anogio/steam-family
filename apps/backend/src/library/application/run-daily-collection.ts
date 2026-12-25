@@ -18,7 +18,7 @@ export class RunDailyCollection {
     const steamAccountIds = await this.accounts.listIdsWithMembership();
     await this.profiles.refreshStale(steamAccountIds);
     const outcomes = await this.collectLibraries.execute(steamAccountIds);
-    await this.refreshStoreDetails.execute();
+    await this.refreshStoreDetails.execute('patient');
     return summarizeCollection(outcomes);
   }
 }

@@ -10,6 +10,9 @@ export interface SteamGame {
   playtime2weeks: number | null;
 }
 
+/** `quick` when someone is waiting, `patient` to outlast a refusal of the store. */
+export type Patience = 'quick' | 'patient';
+
 export interface StoreDetails {
   appid: number;
   coverUrl: string | null;
@@ -43,7 +46,7 @@ export abstract class SteamGateway {
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getLibrary(steamId64: string): Promise<LibraryResult>;
   /** At most 100 games at once. Those that left the store are absent from the result. */
-  abstract getStoreDetails(appids: number[]): Promise<StoreDetails[]>;
+  abstract getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]>;
   /** At most 100 games at once. Games without reviews are absent from the result. */
   abstract getReviews(appids: number[]): Promise<GameReviews[]>;
 }

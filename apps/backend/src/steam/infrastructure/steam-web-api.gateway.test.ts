@@ -224,10 +224,20 @@ test('getStoreDetails tells games from demos and tools, and builds cover address
     }),
   );
   const base = 'https://shared.fastly.steamstatic.com/store_item_assets';
-  expect(await gateway.getStoreDetails([10, 20, 30, 40, 50])).toEqual([
+  expect(await gateway.getStoreDetails([10, 20, 30, 40, 50], 'quick')).toEqual([
     { appid: 10, coverUrl: `${base}/steam/apps/10/abc/header.jpg?t=1`, isGame: true },
     { appid: 20, coverUrl: null, isGame: false },
     { appid: 30, coverUrl: null, isGame: false },
     { appid: 40, coverUrl: null, isGame: true },
   ]);
+});
+
+test('getStoreDetails only outlasts refusals when it is patient', async () => {
+  const refusals = () => [1, 2, 3, 4].map(() => new Response('', { status: 429 }));
+  const found = json({ response: { store_items: [{ appid: 10 }] } });
+  const patient = gatewayAnswering(...refusals(), found);
+  expect(await patient.gateway.getStoreDetails([10], 'patient')).toHaveLength(1);
+  const quick = gatewayAnswering(...refusals());
+  await expect(quick.gateway.getStoreDetails([10], 'quick')).rejects.toThrow('HTTP 429');
+  expect(quick.fetchFn).toHaveBeenCalledTimes(2);
 });
