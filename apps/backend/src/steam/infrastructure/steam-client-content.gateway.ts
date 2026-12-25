@@ -1,11 +1,14 @@
 import { once } from 'node:events';
+import type SteamUser from 'steam-user';
 import { z } from 'zod';
 import type { PurchasableGame } from '../application/steam-content-gateway.ts';
 import { SteamContentGateway } from '../application/steam-content-gateway.ts';
 import { SteamApiError } from '../application/steam-gateway.ts';
 import { type Depot, installedSize, REDISTRIBUTABLES_APPID } from '../domain/installed-size.ts';
 
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 120_000;
+/** Steam's answers are large, and the worker has little memory. */
+const GAMES_PER_REQUEST = 50;
 
 const depotSchema = z.object({
   config: z
@@ -33,8 +36,8 @@ const packageSchema = z.object({ depotids: z.array(z.number()) });
 export class SteamClientContentGateway extends SteamContentGateway {
   async getInstalledSizes(games: PurchasableGame[]): Promise<Map<number, number>> {
     // Loaded on demand: only the daily collection needs this large library.
-    const { default: SteamUser } = await import('steam-user');
-    const client = new SteamUser({
+    const { default: Client } = await import('steam-user');
+    const client = new Client({
       autoRelogin: false,
       dataDirectory: null,
       enablePicsCache: false,
@@ -53,53 +56,76 @@ export class SteamClientContentGateway extends SteamContentGateway {
   }
 
   private async collectSizes(
-    client: InstanceType<typeof import('steam-user').default>,
+    client: SteamUser,
     games: PurchasableGame[],
   ): Promise<Map<number, number>> {
     const loggedOn = once(client, 'loggedOn');
     client.logOn({ anonymous: true });
     await loggedOn;
 
-    const packageIds = new Set(games.flatMap(({ packageId }) => packageId ?? []));
-    const { apps, packages } = await client.getProductInfo(
-      games.map((game) => game.appid),
-      [...packageIds],
-      true,
-    );
-    const depotsByAppid = new Map(
-      games.map(({ appid }) => [appid, parseDepots(apps[appid]?.appinfo)]),
-    );
-    await this.fillBorrowedSizes(client, [...depotsByAppid.values()].flat());
-
     const sizes = new Map<number, number>();
-    for (const { appid, packageId } of games) {
-      const purchased = packageSchema.safeParse(packages[packageId ?? 0]?.packageinfo);
-      const depotIds = new Set(purchased.success ? purchased.data.depotids : []);
-      const size = installedSize(depotsByAppid.get(appid) ?? [], depotIds);
-      if (size !== null) sizes.set(appid, size);
+    for (let start = 0; start < games.length; start += GAMES_PER_REQUEST) {
+      const batch = games.slice(start, start + GAMES_PER_REQUEST);
+      for (const [appid, size] of await this.collectBatch(client, batch)) sizes.set(appid, size);
     }
     return sizes;
   }
 
+  private async collectBatch(
+    client: SteamUser,
+    games: PurchasableGame[],
+  ): Promise<[number, number][]> {
+    const packageIds = new Set(games.flatMap(({ packageId }) => packageId ?? []));
+    const appids = games.map((game) => game.appid);
+    const { depotsByAppid, depotIdsByPackage } = await readProducts(client, appids, [
+      ...packageIds,
+    ]);
+    await this.fillBorrowedSizes(client, [...depotsByAppid.values()].flat());
+
+    return games.flatMap(({ appid, packageId }) => {
+      const purchased = new Set(depotIdsByPackage.get(packageId ?? 0));
+      const size = installedSize(depotsByAppid.get(appid) ?? [], purchased);
+      return size === null ? [] : [[appid, size] satisfies [number, number]];
+    });
+  }
+
   /** A depot that comes from another app has its size there. */
-  private async fillBorrowedSizes(
-    client: InstanceType<typeof import('steam-user').default>,
-    depots: Depot[],
-  ): Promise<void> {
+  private async fillBorrowedSizes(client: SteamUser, depots: Depot[]): Promise<void> {
     const borrowed = depots.filter(
       ({ size, sourceAppid }) =>
         size === null && sourceAppid !== null && sourceAppid !== REDISTRIBUTABLES_APPID,
     );
     if (borrowed.length === 0) return;
     const sourceAppids = new Set(borrowed.flatMap(({ sourceAppid }) => sourceAppid ?? []));
-    const { apps } = await client.getProductInfo([...sourceAppids], [], true);
+    const { depotsByAppid } = await readProducts(client, [...sourceAppids], []);
     const sizes = new Map(
-      Object.values(apps)
-        .flatMap(({ appinfo }) => parseDepots(appinfo))
+      [...depotsByAppid.values()]
+        .flat()
         .flatMap(({ id, size }) => (size === null ? [] : [[id, size] as const])),
     );
     for (const depot of borrowed) depot.size = sizes.get(depot.id) ?? null;
   }
+}
+
+async function readProducts(client: SteamUser, appids: number[], packageIds: number[]) {
+  const products = await client.getProductInfo(appids, packageIds, true);
+  const depotsByAppid = new Map(
+    Object.entries(products.apps).map(([appid, { appinfo }]) => [
+      Number(appid),
+      parseDepots(appinfo),
+    ]),
+  );
+  const depotIdsByPackage = new Map(
+    Object.entries(products.packages).map(([packageId, { packageinfo }]) => {
+      const parsed = packageSchema.safeParse(packageinfo);
+      return [Number(packageId), parsed.success ? parsed.data.depotids : []];
+    }),
+  );
+  // The library holds on to its answers for an hour, which would fill the worker's memory.
+  for (const answers of [products.apps, products.packages]) {
+    for (const id of Object.keys(answers)) delete answers[id];
+  }
+  return { depotsByAppid, depotIdsByPackage };
 }
 
 export function parseDepots(appInfo: unknown): Depot[] {
