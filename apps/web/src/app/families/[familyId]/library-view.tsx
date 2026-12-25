@@ -21,7 +21,6 @@ import { GameResults } from './game-results';
 import styles from './library.module.css';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
-import { LibraryMembers } from './library-members';
 import { NoteDialog } from './note-dialog';
 import { TagDialog } from './tag-dialog';
 
@@ -125,7 +124,6 @@ export function LibraryView({
   return (
     <div className={styles.library}>
       <h1 className={ui.visuallyHidden}>Library</h1>
-      <LibraryMembers members={members} colors={colors} />
 
       {unknownMembers.length > 0 && gameCount > 0 && (
         <p className={styles.notice}>
