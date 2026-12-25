@@ -119,3 +119,36 @@ test('getProfiles requests at most 100 accounts at a time', async () => {
   await gateway.getProfiles(Array.from({ length: 150 }, () => ID));
   expect(fetchFn).toHaveBeenCalledTimes(2);
 });
+
+describe('getFriendIds', () => {
+  test('tells a hidden friend list from an empty one', async () => {
+    const some = gatewayAnswering(json({ friendslist: { friends: [{ steamid: ID }] } }));
+    expect(await some.gateway.getFriendIds(ID)).toEqual({ kind: 'available', steamId64s: [ID] });
+
+    const none = gatewayAnswering(json({ friendslist: { friends: [] } }));
+    expect(await none.gateway.getFriendIds(ID)).toEqual({ kind: 'available', steamId64s: [] });
+
+    const hidden = gatewayAnswering(new Response('{}', { status: 401 }));
+    expect(await hidden.gateway.getFriendIds(ID)).toEqual({ kind: 'unavailable' });
+  });
+
+  test('treats a rejected API key as an error, not as a hidden list', async () => {
+    const { gateway } = gatewayAnswering(new Response('', { status: 403 }));
+    await expect(gateway.getFriendIds(ID)).rejects.toThrow('HTTP 403');
+  });
+});
+
+describe('resolveCustomUrl', () => {
+  test('returns the matching account, if any', async () => {
+    const match = gatewayAnswering(json({ response: { success: 1, steamid: ID } }));
+    expect(await match.gateway.resolveCustomUrl('robin')).toBe(ID);
+
+    const none = gatewayAnswering(json({ response: { success: 42, message: 'No match' } }));
+    expect(await none.gateway.resolveCustomUrl('robin')).toBeUndefined();
+  });
+
+  test('rejects any other answer', async () => {
+    const { gateway } = gatewayAnswering(json({ response: { success: 8 } }));
+    await expect(gateway.resolveCustomUrl('robin')).rejects.toBeInstanceOf(SteamApiError);
+  });
+});

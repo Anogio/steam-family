@@ -1,4 +1,5 @@
 import {
+  type FriendIdsResult,
   type OwnedGame,
   type OwnedGamesResult,
   SteamApiError,
@@ -20,6 +21,9 @@ export function game(appid: number, playtimeForever: number, playtime2weeks?: nu
 
 export class FakeSteam extends SteamGateway {
   private readonly libraries = new Map<string, Library>();
+  private readonly friends = new Map<string, string[]>();
+  /** Account by custom URL name. */
+  readonly customUrls = new Map<string, string>();
   readonly unknownProfiles = new Set<string>();
   profilesFail = false;
   /** Every library request, in order. */
@@ -29,6 +33,8 @@ export class FakeSteam extends SteamGateway {
 
   reset(): void {
     this.libraries.clear();
+    this.friends.clear();
+    this.customUrls.clear();
     this.unknownProfiles.clear();
     this.profilesFail = false;
     this.requestedLibraries.length = 0;
@@ -45,6 +51,20 @@ export class FakeSteam extends SteamGateway {
 
   fails(steamId64: string): void {
     this.libraries.set(steamId64, 'failing');
+  }
+
+  /** Accounts hide their friend list until this is called. */
+  hasFriends(steamId64: string, ...friends: string[]): void {
+    this.friends.set(steamId64, friends);
+  }
+
+  async getFriendIds(steamId64: string): Promise<FriendIdsResult> {
+    const steamId64s = this.friends.get(steamId64);
+    return steamId64s ? { kind: 'available', steamId64s } : { kind: 'unavailable' };
+  }
+
+  async resolveCustomUrl(name: string): Promise<string | undefined> {
+    return this.customUrls.get(name);
   }
 
   async getProfiles(steamId64s: string[]): Promise<SteamProfile[]> {

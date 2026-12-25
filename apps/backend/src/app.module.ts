@@ -6,10 +6,18 @@ import { FamiliesModule } from './families/families.module.ts';
 import { LibraryModule } from './library/library.module.ts';
 import { ErrorFilter } from './shared/error.filter.ts';
 import { HealthController } from './shared/health.controller.ts';
+import { SteamDirectoryModule } from './steam/steam-directory.module.ts';
 import { TagsModule } from './tags/tags.module.ts';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, FamiliesModule, LibraryModule, TagsModule],
+  imports: [
+    DatabaseModule,
+    AuthModule,
+    FamiliesModule,
+    LibraryModule,
+    SteamDirectoryModule,
+    TagsModule,
+  ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })

@@ -7,7 +7,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ConflictError, describeError, InvalidInputError, NotFoundError } from './errors.ts';
+import {
+  ConflictError,
+  describeError,
+  InvalidInputError,
+  NotFoundError,
+  UnavailableError,
+} from './errors.ts';
 
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -28,6 +34,9 @@ export class ErrorFilter implements ExceptionFilter {
     }
     if (error instanceof InvalidInputError) {
       return { status: HttpStatus.BAD_REQUEST, code: error.code, message: error.message };
+    }
+    if (error instanceof UnavailableError) {
+      return { status: HttpStatus.SERVICE_UNAVAILABLE, code: error.code, message: error.message };
     }
     if (error instanceof HttpException) {
       const status = error.getStatus();

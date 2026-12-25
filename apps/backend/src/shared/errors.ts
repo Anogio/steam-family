@@ -25,6 +25,16 @@ export class InvalidInputError extends Error {
   }
 }
 
+/** Something this application depends on is not answering. */
+export class UnavailableError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Database drivers put bound values in error details, so only the message is safe to log. */
 export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error';

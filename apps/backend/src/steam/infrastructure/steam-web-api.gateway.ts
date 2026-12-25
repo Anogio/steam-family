@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import {
+  type FriendIdsResult,
   type OwnedGame,
   type OwnedGamesResult,
   SteamApiError,
@@ -44,17 +45,31 @@ const profilesSchema = z.object({
   }),
 });
 
+const friendsSchema = z.object({
+  friendslist: z.object({ friends: z.array(z.object({ steamid: z.string() })) }),
+});
+
+/** Steam's code for "no match". */
+const NO_MATCH = 42;
+const customUrlSchema = z.object({
+  response: z.union([
+    z.object({ success: z.literal(1), steamid: z.string() }),
+    z.object({ success: z.literal(NO_MATCH) }),
+  ]),
+});
+
 interface RequestPolicy {
   timeoutMs: number;
   /** Waits between attempts. Their count is the number of retries. */
   retryDelaysMs: number[];
 }
 
-/** Someone waits for profiles, for 6.5 seconds at worst. Libraries are collected in the background. */
-const PROFILE_POLICY: RequestPolicy = { timeoutMs: 3_000, retryDelaysMs: [500] };
+/** Someone waits for these answers. Libraries are collected in the background. */
+const INTERACTIVE_POLICY: RequestPolicy = { timeoutMs: 3_000, retryDelaysMs: [500] };
 const LIBRARY_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500, 1_000] };
 
 class TransientSteamError extends SteamApiError {}
+class UnauthorizedSteamError extends SteamApiError {}
 
 export class SteamWebApiGateway extends SteamGateway {
   constructor(
@@ -73,7 +88,7 @@ export class SteamWebApiGateway extends SteamGateway {
         '/ISteamUser/GetPlayerSummaries/v2/',
         { steamids: batch.join(',') },
         profilesSchema,
-        PROFILE_POLICY,
+        INTERACTIVE_POLICY,
       );
       for (const player of response.players) {
         profiles.push({
@@ -85,6 +100,32 @@ export class SteamWebApiGateway extends SteamGateway {
       }
     }
     return profiles;
+  }
+
+  async getFriendIds(steamId64: string): Promise<FriendIdsResult> {
+    try {
+      const { friendslist } = await this.request(
+        '/ISteamUser/GetFriendList/v1/',
+        { steamid: steamId64, relationship: 'friend' },
+        friendsSchema,
+        INTERACTIVE_POLICY,
+      );
+      return { kind: 'available', steamId64s: friendslist.friends.map(({ steamid }) => steamid) };
+    } catch (error) {
+      // Here 401 means a hidden friend list. Steam answers 403 to an invalid key.
+      if (error instanceof UnauthorizedSteamError) return { kind: 'unavailable' };
+      throw error;
+    }
+  }
+
+  async resolveCustomUrl(name: string): Promise<string | undefined> {
+    const { response } = await this.request(
+      '/ISteamUser/ResolveVanityURL/v1/',
+      { vanityurl: name },
+      customUrlSchema,
+      INTERACTIVE_POLICY,
+    );
+    return response.success === NO_MATCH ? undefined : response.steamid;
   }
 
   async getOwnedGames(steamId64: string): Promise<OwnedGamesResult> {
@@ -165,6 +206,7 @@ export class SteamWebApiGateway extends SteamGateway {
     if (response.status === 429 || response.status >= 500) {
       throw new TransientSteamError(`Steam answered with HTTP ${response.status}`);
     }
+    if (response.status === 401) throw new UnauthorizedSteamError('Steam answered with HTTP 401');
     if (!response.ok) throw new SteamApiError(`Steam answered with HTTP ${response.status}`);
 
     const parsed = schema.safeParse(parseJson(body));
