@@ -53,9 +53,12 @@ describe('creating a family with members', () => {
     const client = await app.signIn(ALICE);
     let running = 0;
     let mostRunning = 0;
+    const fourRunning = Promise.withResolvers<void>();
+    const steamAnswers = Promise.withResolvers<void>();
     app.steam.onLibraryRequest = async () => {
       mostRunning = Math.max(mostRunning, ++running);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (running === 4) fourRunning.resolve();
+      await steamAnswers.promise;
       running--;
     };
     const others = Array.from({ length: 20 }, (_, index) =>
@@ -65,6 +68,8 @@ describe('creating a family with members', () => {
     const { body } = await create(client, others);
     const { body: members } = await client.get(`/families/${body.id}/members`);
     expect(members.at(-1).isCollecting).toBe(true);
+    await fourRunning.promise;
+    steamAnswers.resolve();
     await app.settle();
 
     expect(app.steam.requestedLibraries).toHaveLength(21);
