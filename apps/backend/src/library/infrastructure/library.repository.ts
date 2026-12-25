@@ -97,6 +97,8 @@ export class LibraryRepository {
           coalesce(g.name, 'App ' || g.appid) AS name,
           g.icon_url AS "iconUrl",
           g.cover_url AS "coverUrl",
+          g.release_date AS "releaseDate",
+          g.installed_size AS "installedSize",
           sum(ag.playtime_forever) AS "playtimeForever",
           sum(ag.playtime_2weeks) AS "playtime2weeks",
           json_agg(
@@ -120,8 +122,8 @@ export class LibraryRepository {
         GROUP BY g.appid
       ),
       matches AS (
-        SELECT appid, name, "iconUrl", "coverUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds",
-          notes, "addedAt"
+        SELECT appid, name, "iconUrl", "coverUrl", "releaseDate", "installedSize", "playtimeForever",
+          "playtime2weeks", playtimes, "tagIds", notes, "addedAt"
         FROM library
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
       ),

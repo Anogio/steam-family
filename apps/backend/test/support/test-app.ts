@@ -11,6 +11,7 @@ import { DATABASE_POOL } from '../../src/database/database.provider.ts';
 import { CollectLibraries } from '../../src/library/application/collect-libraries.ts';
 import { RunDailyCollection } from '../../src/library/application/run-daily-collection.ts';
 import { CollectionModule } from '../../src/library/collection.module.ts';
+import { SteamContentGateway } from '../../src/steam/application/steam-content-gateway.ts';
 import { SteamGateway } from '../../src/steam/application/steam-gateway.ts';
 import { asAdmin, databaseUrl } from './databases.ts';
 import { FakeSteam } from './fake-steam.ts';
@@ -87,6 +88,8 @@ export class TestApp {
     const module = await Test.createTestingModule({ imports: [AppModule, CollectionModule] })
       .overrideProvider(SteamGateway)
       .useValue(steam)
+      .overrideProvider(SteamContentGateway)
+      .useValue(steam.content)
       .compile();
     const nest = module.createNestApplication<NestExpressApplication>({ logger: false });
     configureApp(nest);

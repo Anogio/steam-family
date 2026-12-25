@@ -57,6 +57,10 @@ export interface GameSummary {
 }
 
 export interface Game extends GameSummary {
+  /** The first release, on Steam or elsewhere, as `YYYY-MM-DD`. */
+  releaseDate: string | null;
+  /** Bytes on Windows, or `null` when unknown. */
+  installedSize: number | null;
   playtimeForever: number;
   playtime2weeks: number | null;
   playtimes: MemberPlaytime[];

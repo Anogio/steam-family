@@ -22,6 +22,8 @@ beforeEach(async () => {
   aliceId = (await client.get('/auth/me')).body.steamAccountId;
 });
 
+const UNSOLD = { releaseDate: null, packageId: null };
+
 const appids = (library: { games: { appid: number }[] }) => library.games.map((item) => item.appid);
 
 describe('aggregation', () => {
@@ -33,6 +35,8 @@ describe('aggregation', () => {
       name: 'Game 10',
       iconUrl: null,
       coverUrl: null,
+      releaseDate: null,
+      installedSize: null,
       playtimeForever: 150,
       playtime2weeks: 5,
       playtimes: [
@@ -147,8 +151,8 @@ describe('store details', () => {
   test('add covers, and leave demos and tools out', async () => {
     const coverUrl = 'https://example.com/10.jpg';
     app.steam.storeDetails = new Map([
-      [10, { appid: 10, coverUrl, isGame: true }],
-      [20, { appid: 20, coverUrl: null, isGame: false }],
+      [10, { appid: 10, coverUrl, isGame: true, ...UNSOLD }],
+      [20, { appid: 20, coverUrl: null, isGame: false, ...UNSOLD }],
     ]);
     await app.query('UPDATE games SET store_checked_at = NULL');
     await app.runDailyCollection();
@@ -165,7 +169,7 @@ describe('store details', () => {
 
   test('are asked for once a week, and again after a failure', async () => {
     const details = (coverUrl: string) =>
-      new Map([10, 20, 30].map((appid) => [appid, { appid, coverUrl, isGame: true }]));
+      new Map([10, 20, 30].map((appid) => [appid, { appid, coverUrl, isGame: true, ...UNSOLD }]));
     const cover = async () => (await client.get(`${path}/library/10`)).body.coverUrl;
     await app.query('UPDATE games SET store_checked_at = now()');
     app.steam.storeDetails = details('new');
@@ -179,6 +183,30 @@ describe('store details', () => {
     app.steam.storeDetails = details('new');
     await app.runDailyCollection();
     expect(await cover()).toBe('new');
+  });
+});
+
+describe('release date and size', () => {
+  const details = { appid: 10, coverUrl: null, isGame: true, releaseDate: '2004-11-16' };
+
+  test('come with the daily collection, and outlast failures of Steam', async () => {
+    app.steam.storeDetails = new Map([[10, { ...details, packageId: 7 }]]);
+    app.steam.installedSizes = new Map([[10, 45_817_288_648]]);
+    // Importing the accounts has just asked the store.
+    await app.query('UPDATE games SET store_checked_at = NULL');
+    await app.runDailyCollection();
+    expect(app.steam.requestedSizes).toEqual([
+      { appid: 10, packageId: 7 },
+      { appid: 20, packageId: null },
+      { appid: 30, packageId: null },
+    ]);
+    const known = { releaseDate: '2004-11-16', installedSize: 45_817_288_648 };
+    expect((await client.get(`${path}/library/10`)).body).toMatchObject(known);
+    expect((await client.get(`${path}/library/20`)).body.installedSize).toBeNull();
+
+    app.steam.installedSizes = null;
+    expect(await app.runDailyCollection()).toMatchObject({ errors: 0 });
+    expect((await client.get(`${path}/library/10`)).body).toMatchObject(known);
   });
 });
 

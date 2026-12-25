@@ -46,12 +46,17 @@
 }
 
 /* Reviews arrive after the games. Their line is kept free so that cards don't move. */
-.reviews {
+.reviews,
+.facts {
   grid-column: 1 / -1;
   min-height: 1.35rem;
   color: var(--ink-soft);
   font-size: 0.9rem;
   line-height: 1.35rem;
+}
+
+.facts span + span::before {
+  content: " · ";
 }
 
 .body {

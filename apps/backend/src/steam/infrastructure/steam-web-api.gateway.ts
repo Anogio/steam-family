@@ -54,6 +54,8 @@ const friendsSchema = z.object({
 
 /** What the store calls demos and software. */
 const NOT_GAME_TYPES = new Set([1, 6]);
+/** Bundles have no package. */
+const purchaseOptionSchema = z.object({ packageid: z.number().optional() });
 const storeDetailsSchema = z.object({
   response: z.object({
     store_items: z.array(
@@ -64,6 +66,15 @@ const storeDetailsSchema = z.object({
         assets: z
           .object({ asset_url_format: z.string().optional(), header: z.string().optional() })
           .optional(),
+        release: z
+          .object({
+            steam_release_date: z.number().optional(),
+            // Set for games that came out elsewhere before.
+            original_release_date: z.number().optional(),
+          })
+          .optional(),
+        best_purchase_option: purchaseOptionSchema.optional(),
+        purchase_options: z.array(purchaseOptionSchema).default([]),
       }),
     ),
   }),
@@ -213,19 +224,23 @@ export class SteamWebApiGateway extends SteamGateway {
   async getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]> {
     const { response } = await this.requestStoreItems(
       appids,
-      { include_assets: true },
+      { include_assets: true, include_release: true, include_all_purchase_options: true },
       storeDetailsSchema,
       patience === 'patient' ? PATIENT_POLICY : INTERACTIVE_POLICY,
     );
     return response.store_items
       .filter((item) => item.appid > 0)
-      .map(({ appid: id, type, assets }) => ({
+      .map(({ appid: id, type, assets, release, best_purchase_option, purchase_options }) => ({
         appid: id,
         coverUrl:
           assets?.asset_url_format && assets.header
             ? `${STORE_ASSET_URL}/${assets.asset_url_format.replace(FILENAME_PLACEHOLDER, assets.header)}`
             : null,
         isGame: type === undefined || !NOT_GAME_TYPES.has(type),
+        releaseDate: earliestDate(release?.original_release_date, release?.steam_release_date),
+        packageId:
+          [best_purchase_option, ...purchase_options].find((option) => option?.packageid)
+            ?.packageid ?? null,
       }));
   }
 
@@ -316,6 +331,13 @@ export class SteamWebApiGateway extends SteamGateway {
     if (!parsed.success) throw new SteamApiError('Steam returned an unexpected response');
     return parsed.data;
   }
+}
+
+/** Steam gives seconds, or zero for an unknown date. */
+function earliestDate(...timestamps: (number | undefined)[]): string | null {
+  const known = timestamps.flatMap((timestamp) => timestamp || []);
+  if (known.length === 0) return null;
+  return new Date(Math.min(...known) * 1_000).toISOString().slice(0, 10);
 }
 
 function toSteamGame(game: z.infer<typeof gameSchema>): SteamGame {

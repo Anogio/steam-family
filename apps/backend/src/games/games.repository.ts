@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { DATABASE, type Database, type Transaction } from '../database/database.provider.ts';
 import { games } from '../database/schema/index.ts';
+import type { PurchasableGame } from '../steam/application/steam-content-gateway.ts';
 import type { StoreDetails } from '../steam/application/steam-gateway.ts';
 
 export interface GameMetadata {
@@ -43,10 +44,34 @@ export class GamesRepository {
         const found = detailsByAppid.get(appid);
         await tx
           .update(games)
-          .set({ storeCheckedAt, coverUrl: found?.coverUrl, isGame: found?.isGame })
+          .set({
+            storeCheckedAt,
+            coverUrl: found?.coverUrl,
+            isGame: found?.isGame,
+            releaseDate: found?.releaseDate,
+            storePackageId: found?.packageId,
+          })
           .where(eq(games.appid, appid));
       }
     });
+  }
+
+  async listPurchasable(): Promise<PurchasableGame[]> {
+    return this.db
+      .select({ appid: games.appid, packageId: games.storePackageId })
+      .from(games)
+      .where(eq(games.isGame, true))
+      .orderBy(asc(games.appid));
+  }
+
+  /** Games without a size keep the one that was known. */
+  async saveInstalledSizes(sizes: Map<number, number>): Promise<void> {
+    const rows = JSON.stringify([...sizes].map(([appid, size]) => ({ appid, size })));
+    await this.db.execute(sql`
+      UPDATE games SET installed_size = found.size
+      FROM json_to_recordset(${rows}::json) AS found(appid int, size bigint)
+      WHERE games.appid = found.appid AND games.installed_size IS DISTINCT FROM found.size
+    `);
   }
 
   /** Keeps known metadata when Steam omits it, and leaves unchanged rows untouched. */

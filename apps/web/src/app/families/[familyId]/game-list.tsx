@@ -4,7 +4,7 @@ import { GameCover } from '@/components/game-cover';
 import { NoteCard } from '@/components/note-card';
 import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
-import { formatDate, formatPlaytime, pluralize } from '@/lib/format';
+import { formatDate, formatMonth, formatPlaytime, formatSize, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
 import { useGameReviews } from '@/lib/use-game-reviews';
 import styles from './game-list.module.css';
@@ -67,6 +67,16 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
             <span title={pluralize(reviews.reviewCount, 'Steam review')}>
               {reviews.label} · {reviews.percentPositive}%
             </span>
+          )}
+        </p>
+        <p className={styles.facts}>
+          {game.releaseDate && (
+            <span title={`Released ${formatDate(game.releaseDate)}`}>
+              {formatMonth(game.releaseDate)}
+            </span>
+          )}
+          {game.installedSize !== null && (
+            <span title="Installed size on Windows">{formatSize(game.installedSize)}</span>
           )}
         </p>
       </div>

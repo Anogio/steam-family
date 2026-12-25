@@ -10,3 +10,9 @@ catalog:
 # esbuild ships prebuilt platform binaries, so its install script isn't needed.
 allowBuilds:
   esbuild: false
+  protobufjs: false
+
+# steam-user asks for versions with known vulnerabilities.
+overrides:
+  steam-user>adm-zip: 0.6.1
+  steam-appticket>protobufjs: 7.6.6

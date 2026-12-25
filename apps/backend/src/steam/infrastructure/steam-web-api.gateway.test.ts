@@ -205,7 +205,7 @@ test('getReviews leaves out games that Steam has no reviews for', async () => {
   });
 });
 
-test('getStoreDetails tells games from demos and tools, and builds cover addresses', async () => {
+test('getStoreDetails tells games from demos, builds cover addresses and finds the first release', async () => {
   const assets = {
     asset_url_format: 'steam/apps/10/$' + '{FILENAME}?t=1',
     header: 'abc/header.jpg',
@@ -214,10 +214,26 @@ test('getStoreDetails tells games from demos and tools, and builds cover address
     json({
       response: {
         store_items: [
-          { appid: 10, type: 0, assets },
-          { appid: 20, type: 1, assets: {} },
-          { appid: 30, type: 6 },
-          { appid: 40, type: 14 },
+          {
+            appid: 10,
+            type: 0,
+            assets,
+            release: { original_release_date: 1100563200, steam_release_date: 1174521600 },
+            best_purchase_option: { packageid: 7 },
+          },
+          {
+            appid: 20,
+            type: 1,
+            assets: {},
+            release: { original_release_date: 0, steam_release_date: 1174521600 },
+          },
+          { appid: 30, type: 6, release: {}, best_purchase_option: { bundleid: 8 } },
+          {
+            appid: 40,
+            type: 14,
+            best_purchase_option: { bundleid: 8 },
+            purchase_options: [{ bundleid: 8 }, { packageid: 9 }],
+          },
           { id: 50, appid: 0, success: 15 },
         ],
       },
@@ -225,10 +241,16 @@ test('getStoreDetails tells games from demos and tools, and builds cover address
   );
   const base = 'https://shared.fastly.steamstatic.com/store_item_assets';
   expect(await gateway.getStoreDetails([10, 20, 30, 40, 50], 'quick')).toEqual([
-    { appid: 10, coverUrl: `${base}/steam/apps/10/abc/header.jpg?t=1`, isGame: true },
-    { appid: 20, coverUrl: null, isGame: false },
-    { appid: 30, coverUrl: null, isGame: false },
-    { appid: 40, coverUrl: null, isGame: true },
+    {
+      appid: 10,
+      coverUrl: `${base}/steam/apps/10/abc/header.jpg?t=1`,
+      isGame: true,
+      releaseDate: '2004-11-16',
+      packageId: 7,
+    },
+    { appid: 20, coverUrl: null, isGame: false, releaseDate: '2007-03-22', packageId: null },
+    { appid: 30, coverUrl: null, isGame: false, releaseDate: null, packageId: null },
+    { appid: 40, coverUrl: null, isGame: true, releaseDate: null, packageId: 9 },
   ]);
 });
 

@@ -50,6 +50,13 @@
       "when": 1798226913569,
       "tag": "0006_store_details",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798234777405,
+      "tag": "0007_release_and_size",
+      "breakpoints": true
     }
   ]
 }

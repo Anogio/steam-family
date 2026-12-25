@@ -7,6 +7,12 @@ const shortDate = new Intl.DateTimeFormat('en', {
   timeZone: 'UTC',
 });
 
+const monthAndYear = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
 export function formatPlaytime(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   const hours = minutes / 60;
@@ -15,6 +21,18 @@ export function formatPlaytime(minutes: number): string {
 
 export function formatDate(iso: string): string {
   return shortDate.format(new Date(iso));
+}
+
+/** Like Steam, which counts 1,024 MB in a GB. */
+export function formatSize(bytes: number): string {
+  const megabytes = bytes / 1024 ** 2;
+  if (megabytes < 1024) return `${wholeNumber.format(Math.max(megabytes, 1))} MB`;
+  const gigabytes = megabytes / 1024;
+  return `${(gigabytes < 10 ? oneDecimal : wholeNumber).format(gigabytes)} GB`;
+}
+
+export function formatMonth(date: string): string {
+  return monthAndYear.format(new Date(date));
 }
 
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {

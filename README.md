@@ -101,8 +101,12 @@ Integration tests create their own databases and never touch your development da
   unavailable. Friend lists get no such exception.
 - **Reviews** come from the store's API, which is public but undocumented. They are not stored. If
   Steam does not answer, games show without them.
-- **Covers, and whether something is a game,** come from the same API. They are saved, and refreshed
+- **Covers, release dates, and whether something is a game,** come from the same API. They are saved, and refreshed
   weekly by the daily collection and when a member is added. Games that left the store have no cover.
+- **Installed sizes** come from the catalog that Steam's desktop client uses, read every day without
+  an account through `steam-user`. They are for Windows, in English and without extra content. No size
+  shows when Steam lists variants of the same files without saying which one a player gets. A new game
+  gets its size with the next daily collection.
 - **There is no search by display name.** People are found among the signed-in user's Steam friends,
   which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - All users share the quota of one key.

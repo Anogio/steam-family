@@ -18,6 +18,10 @@ export interface StoreDetails {
   coverUrl: string | null;
   /** `false` for demos and tools. */
   isGame: boolean;
+  /** `YYYY-MM-DD`. */
+  releaseDate: string | null;
+  /** What a buyer gets, if the store sells the game. */
+  packageId: number | null;
 }
 
 /** `unavailable` means Steam answered but withheld the library, which is never an empty library. */

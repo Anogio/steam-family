@@ -1,4 +1,8 @@
 import type { GameReviews, SteamProfile } from '@steam-family/api-types';
+import type {
+  PurchasableGame,
+  SteamContentGateway,
+} from '../../src/steam/application/steam-content-gateway.ts';
 import {
   type FriendIdsResult,
   type LibraryResult,
@@ -32,6 +36,17 @@ export class FakeSteam extends SteamGateway {
   reviews: Map<number, GameReviews> | null = new Map();
   /** Store details by AppID, or `null` while the store fails. */
   storeDetails: Map<number, StoreDetails> | null = new Map();
+  /** Bytes by AppID, or `null` while Steam fails. */
+  installedSizes: Map<number, number> | null = new Map();
+  /** Every game whose size was requested, in order. */
+  readonly requestedSizes: PurchasableGame[] = [];
+  readonly content: SteamContentGateway = {
+    getInstalledSizes: async (games) => {
+      this.requestedSizes.push(...games);
+      if (!this.installedSizes) throw new SteamApiError('Steam could not be reached');
+      return this.installedSizes;
+    },
+  };
   /** Every library request, in order. */
   readonly requestedLibraries: string[] = [];
   /** Runs while a library request is in flight. */
@@ -46,6 +61,8 @@ export class FakeSteam extends SteamGateway {
     this.profilesFail = false;
     this.reviews = new Map();
     this.storeDetails = new Map();
+    this.installedSizes = new Map();
+    this.requestedSizes.length = 0;
     this.requestedLibraries.length = 0;
     this.onLibraryRequest = async () => {};
   }
