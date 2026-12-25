@@ -1,4 +1,4 @@
-import type { SteamProfile } from './api-types';
+import type { SteamProfile } from '@steam-family/api-types';
 
 export function filterProfiles(profiles: SteamProfile[], search: string): SteamProfile[] {
   const needle = search.trim().toLowerCase();

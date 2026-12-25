@@ -10,11 +10,11 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import type { Family } from '@steam-family/api-types';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { nameSchema, steamId64Schema, ZodPipe } from '../shared/validation.ts';
-import type { FamilySummary } from './families.repository.ts';
 import { FamiliesService } from './families.service.ts';
 import { FamilyAccessGuard } from './family-access.guard.ts';
 
@@ -40,18 +40,18 @@ export class FamiliesController {
   create(
     @Body(new ZodPipe(newFamilySchema)) body: z.infer<typeof newFamilySchema>,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<FamilySummary> {
+  ): Promise<Family> {
     return this.families.create(body.name, user, body.steamId64s);
   }
 
   @Get()
-  list(@CurrentUser() user: AuthenticatedUser): Promise<FamilySummary[]> {
+  list(@CurrentUser() user: AuthenticatedUser): Promise<Family[]> {
     return this.families.list(user.steamAccountId);
   }
 
   @Get(':familyId')
   @UseGuards(FamilyAccessGuard)
-  get(@Param('familyId') familyId: string): Promise<FamilySummary> {
+  get(@Param('familyId') familyId: string): Promise<Family> {
     return this.families.get(familyId);
   }
 

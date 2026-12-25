@@ -1,12 +1,12 @@
 'use client';
 
+import type { CurrentUser, Family, SteamProfile } from '@steam-family/api-types';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useId, useState } from 'react';
 import { AccountPicker } from '@/components/account-picker';
 import { Avatar } from '@/components/avatar';
 import { PrivateLibraryNotice } from '@/components/private-library-notice';
 import ui from '@/components/ui.module.css';
-import type { CurrentUser, Family, SteamProfile } from '@/lib/api-types';
 import { callApi } from '@/lib/client-api';
 import { memberName } from '@/lib/library';
 import { isLibraryPublic } from '@/lib/library-availability';

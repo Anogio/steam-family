@@ -4,6 +4,7 @@ RUN npm install --global pnpm@12.30.1
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY packages packages
 RUN pnpm install --frozen-lockfile --filter @steam-family/web
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1

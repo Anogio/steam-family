@@ -1,9 +1,9 @@
 'use client';
 
+import type { Game, Tag } from '@steam-family/api-types';
 import { useEffect, useId, useRef } from 'react';
 import { NameForm } from '@/components/name-form';
 import ui from '@/components/ui.module.css';
-import type { Game, Tag } from '@/lib/api-types';
 import { useAction } from '@/lib/use-action';
 import styles from './library.module.css';
 

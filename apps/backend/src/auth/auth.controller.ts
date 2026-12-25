@@ -10,10 +10,11 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { CurrentUser as SignedInUser } from '@steam-family/api-types';
 import type { Request, Response } from 'express';
 import { CoreConfig, HttpConfig } from '../shared/config.ts';
 import { describeError } from '../shared/errors.ts';
-import { UsersRepository, type UserWithProfile } from '../users/users.repository.ts';
+import { UsersRepository } from '../users/users.repository.ts';
 import { CurrentUser, Public } from './auth.guard.ts';
 import { AuthService } from './auth.service.ts';
 import { type Cookie, loginStateCookie, sessionCookie } from './cookies.ts';
@@ -94,7 +95,7 @@ export class AuthController {
   }
 
   @Get('me')
-  async me(@CurrentUser() current: AuthenticatedUser): Promise<UserWithProfile> {
+  async me(@CurrentUser() current: AuthenticatedUser): Promise<SignedInUser> {
     const user = await this.users.findWithProfile(current.userId);
     if (!user) throw new UnauthorizedException('Sign in with Steam to continue');
     return user;

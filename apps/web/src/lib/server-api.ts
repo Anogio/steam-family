@@ -1,7 +1,7 @@
+import type { CurrentUser, Family, Library, Member, Tag } from '@steam-family/api-types';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
-import type { CurrentUser, Family, Library, Member, Tag } from './api-types';
 import { backendUrl } from './backend-url';
 
 async function request(path: string): Promise<Response> {

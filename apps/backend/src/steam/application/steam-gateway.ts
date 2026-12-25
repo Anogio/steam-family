@@ -1,10 +1,4 @@
-export interface SteamProfile {
-  steamId64: string;
-  displayName: string;
-  avatarUrl: string | null;
-  profileUrl: string | null;
-}
-
+import type { SteamProfile } from '@steam-family/api-types';
 export interface SteamGame {
   appid: number;
   name: string | null;

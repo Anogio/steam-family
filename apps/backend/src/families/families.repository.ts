@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Family } from '@steam-family/api-types';
 import { and, eq, sql } from 'drizzle-orm';
 import {
   DATABASE,
@@ -7,11 +8,6 @@ import {
   isForeignKeyViolation,
 } from '../database/database.provider.ts';
 import { families, familyMemberships } from '../database/schema/index.ts';
-
-export interface FamilySummary {
-  id: string;
-  name: string;
-}
 
 type RemovalResult = 'removed' | 'not_a_member' | 'last_member';
 
@@ -24,7 +20,7 @@ export class FamiliesRepository {
     name: string,
     creator: { userId: string; steamAccountId: string },
     memberIds: string[],
-  ): Promise<FamilySummary> {
+  ): Promise<Family> {
     return this.db.transaction(async (tx) => {
       const [family] = await tx
         .insert(families)
@@ -36,7 +32,7 @@ export class FamiliesRepository {
     });
   }
 
-  async listForAccount(steamAccountId: string): Promise<FamilySummary[]> {
+  async listForAccount(steamAccountId: string): Promise<Family[]> {
     return this.db
       .select({ id: families.id, name: families.name })
       .from(families)
@@ -45,7 +41,7 @@ export class FamiliesRepository {
       .orderBy(families.createdAt, families.id);
   }
 
-  async find(familyId: string): Promise<FamilySummary | undefined> {
+  async find(familyId: string): Promise<Family | undefined> {
     const [family] = await this.db
       .select({ id: families.id, name: families.name })
       .from(families)

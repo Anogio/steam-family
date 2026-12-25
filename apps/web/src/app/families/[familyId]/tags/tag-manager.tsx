@@ -1,11 +1,11 @@
 'use client';
 
+import type { Tag } from '@steam-family/api-types';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { NameForm } from '@/components/name-form';
 import ui from '@/components/ui.module.css';
-import type { Tag } from '@/lib/api-types';
 import { callApi } from '@/lib/client-api';
 import { pluralize } from '@/lib/format';
 import { useAction } from '@/lib/use-action';

@@ -1,10 +1,10 @@
 'use client';
 
+import type { Family } from '@steam-family/api-types';
 import { useRouter } from 'next/navigation';
 import { ConfirmButton } from '@/components/confirm-button';
 import { NameForm } from '@/components/name-form';
 import ui from '@/components/ui.module.css';
-import type { Family } from '@/lib/api-types';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 

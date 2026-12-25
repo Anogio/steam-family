@@ -1,14 +1,4 @@
-export type SyncStatus = 'success' | 'unavailable' | 'error';
-
-/**
- * What is known about a member's library:
- * - `never_collected`: nothing is known, so ownership is unknown.
- * - `unavailable`: Steam withholds the library and there is no earlier data.
- * - `collected`: the latest attempt succeeded and found games.
- * - `empty`: the latest attempt succeeded and Steam reported no games.
- * - `stale`: earlier data exists, but the latest attempt did not succeed.
- */
-export type LibraryState = 'never_collected' | 'unavailable' | 'collected' | 'empty' | 'stale';
+import type { LibraryState, SyncStatus } from '@steam-family/api-types';
 
 export function deriveLibraryState(
   lastSyncStatus: SyncStatus | null,

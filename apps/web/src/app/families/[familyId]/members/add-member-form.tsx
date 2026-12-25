@@ -1,11 +1,11 @@
 'use client';
 
+import type { Member, SteamProfile } from '@steam-family/api-types';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AccountPicker } from '@/components/account-picker';
 import { PrivateLibraryNotice } from '@/components/private-library-notice';
 import ui from '@/components/ui.module.css';
-import type { Member, SteamProfile } from '@/lib/api-types';
 import { ApiError, callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 

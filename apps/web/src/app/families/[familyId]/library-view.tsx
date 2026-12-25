@@ -1,10 +1,10 @@
 'use client';
 
+import type { Game, Member, SortOrder, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import ui from '@/components/ui.module.css';
-import type { Game, Member, Tag } from '@/lib/api-types';
 import { callApi } from '@/lib/client-api';
 import { pluralize } from '@/lib/format';
 import {
@@ -14,7 +14,6 @@ import {
   isOwnershipUnknown,
   isPlaytimeKnown,
   memberName,
-  type SortOrder,
 } from '@/lib/library';
 import { GameList } from './game-list';
 import styles from './library.module.css';

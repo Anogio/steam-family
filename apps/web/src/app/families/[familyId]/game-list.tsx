@@ -1,8 +1,8 @@
 'use client';
 
+import type { Game, Member, Tag } from '@steam-family/api-types';
 import { type CSSProperties, useState } from 'react';
 import ui from '@/components/ui.module.css';
-import type { Game, Member, Tag } from '@/lib/api-types';
 import { formatPlaytime, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
 import styles from './library.module.css';

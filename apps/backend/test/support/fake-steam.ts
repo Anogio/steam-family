@@ -1,10 +1,10 @@
+import type { SteamProfile } from '@steam-family/api-types';
 import {
   type FriendIdsResult,
   type LibraryResult,
   SteamApiError,
   type SteamGame,
   SteamGateway,
-  type SteamProfile,
 } from '../../src/steam/application/steam-gateway.ts';
 
 type Library = LibraryResult | 'failing';

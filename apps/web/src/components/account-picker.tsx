@@ -1,7 +1,7 @@
 'use client';
 
+import type { FriendList, SteamProfile } from '@steam-family/api-types';
 import { type ChangeEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
-import type { FriendList, SteamProfile } from '@/lib/api-types';
 import { ApiError, callApi } from '@/lib/client-api';
 import { filterProfiles, isExactReference } from '@/lib/steam-search';
 import { useAction } from '@/lib/use-action';

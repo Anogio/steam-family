@@ -1,5 +1,5 @@
+import type { SteamProfile } from '@steam-family/api-types';
 import { expect, test } from 'vitest';
-import type { SteamProfile } from './api-types';
 import { filterProfiles, isExactReference } from './steam-search';
 
 const profile = (displayName: string): SteamProfile => ({

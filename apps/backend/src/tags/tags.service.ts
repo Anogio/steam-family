@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import type { Tag } from '@steam-family/api-types';
 import { GamesRepository } from '../games/games.repository.ts';
 import { AppError } from '../shared/errors.ts';
-import { type FamilyTag, TagsRepository } from './tags.repository.ts';
+import { TagsRepository } from './tags.repository.ts';
 
 @Injectable()
 export class TagsService {
@@ -10,11 +11,11 @@ export class TagsService {
     private readonly games: GamesRepository,
   ) {}
 
-  list(familyId: string): Promise<FamilyTag[]> {
+  list(familyId: string): Promise<Tag[]> {
     return this.tags.list(familyId);
   }
 
-  create(familyId: string, name: string, userId: string): Promise<FamilyTag> {
+  create(familyId: string, name: string, userId: string): Promise<Tag> {
     return this.tags.create(familyId, name, userId);
   }
 

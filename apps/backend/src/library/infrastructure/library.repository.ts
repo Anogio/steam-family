@@ -1,54 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Game, Member, SortOrder } from '@steam-family/api-types';
 import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
-import type { SyncStatus } from '../domain/library-state.ts';
 
-export interface MemberRecord {
-  steamAccountId: string;
-  steamId64: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-  profileUrl: string | null;
-  lastSyncStatus: SyncStatus | null;
-  snapshot: {
-    collectedAt: string;
-    /** Owned games only. */
-    gameCount: number;
-    /**
-     * `false` when every game has zero minutes. Steam reports zeros, without saying so, for owners
-     * who keep their playtime private, so those zeros must not be presented as real playtime.
-     */
-    reportsPlaytime: boolean;
-  } | null;
-}
+/** A member as stored, before anything is derived from it. */
+export type MemberRecord = Omit<Member, 'libraryState'>;
 
-export interface MemberPlaytime {
-  steamAccountId: string;
-  playtimeForever: number;
-  playtime2weeks: number | null;
-}
-
-export interface GameRecord {
-  appid: number;
+export interface GameRecord extends Omit<Game, 'name'> {
   name: string | null;
-  iconUrl: string | null;
-  playtimeForever: number;
-  playtime2weeks: number | null;
-  /** One per member who owns the game, or who played it without owning it. */
-  playtimes: MemberPlaytime[];
-  tagIds: string[];
 }
 
-export type LibrarySort = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
-
-export interface LibraryQuery {
-  sort: LibrarySort;
+interface LibraryQuery {
+  sort: SortOrder;
   /** Only games that carry all of these tags. */
   tagIds: string[];
   appid?: number;
 }
 
-const ORDER_BY: Record<LibrarySort, SQL> = {
+const ORDER_BY: Record<SortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, g.appid`,
   recent_playtime_desc: sql`"playtime2weeks" DESC NULLS LAST, "playtimeForever" DESC, g.appid`,
   playtime_asc: sql`"playtimeForever" ASC, g.appid`,

@@ -1,3 +1,7 @@
+// What the API sends to the frontend. Types only, so that nothing has to be built.
+
+export type SyncStatus = 'success' | 'unavailable' | 'error';
+
 export interface CurrentUser {
   steamAccountId: string;
   steamId64: string;
@@ -10,6 +14,14 @@ export interface Family {
   name: string;
 }
 
+/**
+ * What is known about a member's library:
+ * - `never_collected`: nothing is known, so ownership is unknown.
+ * - `unavailable`: Steam withholds the library and there is no earlier data.
+ * - `collected`: the latest attempt succeeded and found games.
+ * - `empty`: the latest attempt succeeded and Steam reported no games.
+ * - `stale`: earlier data exists, but the latest attempt did not succeed.
+ */
 export type LibraryState = 'never_collected' | 'unavailable' | 'collected' | 'empty' | 'stale';
 
 export interface Member {
@@ -18,10 +30,11 @@ export interface Member {
   displayName: string | null;
   avatarUrl: string | null;
   profileUrl: string | null;
-  lastSyncStatus: 'success' | 'unavailable' | 'error' | null;
+  lastSyncStatus: SyncStatus | null;
   libraryState: LibraryState;
   snapshot: {
     collectedAt: string;
+    /** Owned games only. */
     gameCount: number;
     /** `false` when Steam reports zero minutes for every game, as it does for private playtime. */
     reportsPlaytime: boolean;
@@ -37,6 +50,7 @@ export interface MemberPlaytime {
 
 export interface Game {
   appid: number;
+  /** Falls back to the AppID when Steam provides no name. */
   name: string;
   iconUrl: string | null;
   playtimeForever: number;
@@ -45,7 +59,10 @@ export interface Game {
   tagIds: string[];
 }
 
+export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
+
 export interface Library {
+  /** Members whose library is unknown are listed here, so their absence below is explainable. */
   members: Member[];
   games: Game[];
 }

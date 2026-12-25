@@ -5,6 +5,7 @@ RUN npm install --global pnpm@12.30.1
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/backend/package.json apps/backend/
+COPY packages packages
 RUN pnpm install --frozen-lockfile --filter @steam-family/backend
 COPY apps/backend apps/backend
 RUN pnpm --filter @steam-family/backend run build

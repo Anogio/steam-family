@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { SteamProfile } from '@steam-family/api-types';
 import { describeError } from '../../shared/errors.ts';
 import { SteamAccountsRepository } from '../infrastructure/steam-accounts.repository.ts';
-import { SteamGateway, type SteamProfile } from './steam-gateway.ts';
+import { SteamGateway } from './steam-gateway.ts';
 
 const PROFILE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 

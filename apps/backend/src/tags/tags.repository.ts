@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import type { Tag } from '@steam-family/api-types';
 import { and, count, eq, sql } from 'drizzle-orm';
 import {
   DATABASE,
@@ -9,17 +10,11 @@ import {
 import { FAMILY_TAG_NAME_UNIQUE, familyTagGames, familyTags } from '../database/schema/index.ts';
 import { AppError } from '../shared/errors.ts';
 
-export interface FamilyTag {
-  id: string;
-  name: string;
-  gameCount: number;
-}
-
 @Injectable()
 export class TagsRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async list(familyId: string): Promise<FamilyTag[]> {
+  async list(familyId: string): Promise<Tag[]> {
     return this.db
       .select({ id: familyTags.id, name: familyTags.name, gameCount: count(familyTagGames.appid) })
       .from(familyTags)
@@ -29,7 +24,7 @@ export class TagsRepository {
       .orderBy(sql`lower(${familyTags.name})`);
   }
 
-  async create(familyId: string, name: string, createdByUserId: string): Promise<FamilyTag> {
+  async create(familyId: string, name: string, createdByUserId: string): Promise<Tag> {
     const [tag] = await rejectDuplicateName(() =>
       this.db
         .insert(familyTags)

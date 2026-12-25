@@ -1,12 +1,9 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import type { Game, Library } from '@steam-family/api-types';
 import { z } from 'zod';
 import { FamilyAccessGuard } from '../../families/family-access.guard.ts';
 import { appidPipe, ZodPipe } from '../../shared/validation.ts';
-import {
-  type FamilyLibrary,
-  GetFamilyLibrary,
-  type LibraryGame,
-} from '../application/get-family-library.ts';
+import { GetFamilyLibrary } from '../application/get-family-library.ts';
 
 const libraryQuerySchema = z.object({
   sort: z
@@ -31,7 +28,7 @@ export class LibraryController {
   getLibrary(
     @Param('familyId') familyId: string,
     @Query(new ZodPipe(libraryQuerySchema)) query: z.infer<typeof libraryQuerySchema>,
-  ): Promise<FamilyLibrary> {
+  ): Promise<Library> {
     return this.library.getLibrary(familyId, { sort: query.sort, tagIds: query.tags });
   }
 
@@ -39,7 +36,7 @@ export class LibraryController {
   getGame(
     @Param('familyId') familyId: string,
     @Param('appid', appidPipe) appid: number,
-  ): Promise<LibraryGame> {
+  ): Promise<Game> {
     return this.library.getGame(familyId, appid);
   }
 }

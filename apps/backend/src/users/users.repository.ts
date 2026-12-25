@@ -1,16 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { CurrentUser, SteamProfile } from '@steam-family/api-types';
 import { eq } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.provider.ts';
 import { steamAccounts, steamProfileCache, users } from '../database/schema/index.ts';
-import type { SteamProfile } from '../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../steam/infrastructure/steam-accounts.repository.ts';
-
-export interface UserWithProfile {
-  steamAccountId: string;
-  steamId64: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-}
 
 @Injectable()
 export class UsersRepository {
@@ -37,7 +30,7 @@ export class UsersRepository {
     });
   }
 
-  async findWithProfile(userId: string): Promise<UserWithProfile | undefined> {
+  async findWithProfile(userId: string): Promise<CurrentUser | undefined> {
     const [user] = await this.db
       .select({
         steamAccountId: steamAccounts.id,

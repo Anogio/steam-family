@@ -1,14 +1,10 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import type { FriendList, LibraryAvailability, SteamProfile } from '@steam-family/api-types';
 import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
 import { steamId64Schema, ZodPipe } from '../../shared/validation.ts';
-import {
-  type FriendList,
-  type LibraryAvailability,
-  SteamDirectory,
-} from '../application/steam-directory.ts';
-import type { SteamProfile } from '../application/steam-gateway.ts';
+import { SteamDirectory } from '../application/steam-directory.ts';
 
 const referencePipe = new ZodPipe(
   z.string({ error: 'reference is required' }).max(300, 'This link is too long'),

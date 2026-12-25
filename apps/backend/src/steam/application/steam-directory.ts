@@ -1,14 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import type { FriendList, LibraryAvailability, SteamProfile } from '@steam-family/api-types';
 import { AppError } from '../../shared/errors.ts';
 import { type AccountReference, parseAccountReference } from '../domain/account-reference.ts';
 import { SteamAccountsRepository } from '../infrastructure/steam-accounts.repository.ts';
-import { SteamGateway, type SteamProfile } from './steam-gateway.ts';
-
-export type FriendList = { kind: 'available'; friends: SteamProfile[] } | { kind: 'unavailable' };
-
-export interface LibraryAvailability {
-  kind: 'available' | 'unavailable';
-}
+import { SteamGateway } from './steam-gateway.ts';
 
 /** Finds accounts to add to a family. Steam offers no search by display name. */
 @Injectable()

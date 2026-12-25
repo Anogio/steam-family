@@ -1,10 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import type { SteamProfile } from '@steam-family/api-types';
 import { AppError } from '../../shared/errors.ts';
-import {
-  type SteamGame,
-  SteamGateway,
-  type SteamProfile,
-} from '../../steam/application/steam-gateway.ts';
+import { type SteamGame, SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import { SnapshotsRepository } from '../infrastructure/snapshots.repository.ts';
 

@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { SteamProfile } from '@steam-family/api-types';
 import { z } from 'zod';
 import {
   type FriendIdsResult,
@@ -6,7 +7,6 @@ import {
   SteamApiError,
   type SteamGame,
   SteamGateway,
-  type SteamProfile,
 } from '../application/steam-gateway.ts';
 
 const API_URL = 'https://api.steampowered.com';

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { SteamProfile, SyncStatus } from '@steam-family/api-types';
 import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DATABASE, type Database, type Executor } from '../../database/database.provider.ts';
 import {
@@ -6,10 +7,8 @@ import {
   steamAccounts,
   steamProfileCache,
 } from '../../database/schema/index.ts';
-import type { SteamProfile } from '../application/steam-gateway.ts';
 
 export type SteamAccount = typeof steamAccounts.$inferSelect;
-export type SyncStatus = NonNullable<SteamAccount['lastSyncStatus']>;
 
 @Injectable()
 export class SteamAccountsRepository {

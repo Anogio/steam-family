@@ -1,7 +1,5 @@
-import type { Game, Member, Tag } from './api-types';
+import type { Game, Member, SortOrder, Tag } from '@steam-family/api-types';
 import { formatDate, pluralize } from './format';
-
-export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
 
 export interface LibraryFilter {
   search: string;

@@ -9,8 +9,9 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import type { Member } from '@steam-family/api-types';
 import { z } from 'zod';
-import { type FamilyMember, GetFamilyLibrary } from '../library/application/get-family-library.ts';
+import { GetFamilyLibrary } from '../library/application/get-family-library.ts';
 import { steamId64Schema, uuidPipe, ZodPipe } from '../shared/validation.ts';
 import { FamiliesService } from './families.service.ts';
 import { FamilyAccessGuard } from './family-access.guard.ts';
@@ -29,7 +30,7 @@ export class MembersController {
   ) {}
 
   @Get()
-  list(@Param('familyId') familyId: string): Promise<FamilyMember[]> {
+  list(@Param('familyId') familyId: string): Promise<Member[]> {
     return this.library.listMembers(familyId);
   }
 

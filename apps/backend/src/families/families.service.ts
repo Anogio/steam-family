@@ -1,9 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import type { Family } from '@steam-family/api-types';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { CollectLibraries } from '../library/application/collect-libraries.ts';
 import { ImportAccounts } from '../library/application/import-accounts.ts';
 import { AppError } from '../shared/errors.ts';
-import { FamiliesRepository, type FamilySummary } from './families.repository.ts';
+import { FamiliesRepository } from './families.repository.ts';
 
 @Injectable()
 export class FamiliesService {
@@ -13,22 +14,18 @@ export class FamiliesService {
     private readonly collectLibraries: CollectLibraries,
   ) {}
 
-  async create(
-    name: string,
-    creator: AuthenticatedUser,
-    steamId64s: string[],
-  ): Promise<FamilySummary> {
+  async create(name: string, creator: AuthenticatedUser, steamId64s: string[]): Promise<Family> {
     const memberIds = await this.importAccounts.execute([...new Set(steamId64s)]);
     // Unlike the people they add, creators may keep their own library private.
     await this.collectLibraries.collectOne(creator.steamAccountId);
     return this.families.create(name, creator, memberIds);
   }
 
-  list(steamAccountId: string): Promise<FamilySummary[]> {
+  list(steamAccountId: string): Promise<Family[]> {
     return this.families.listForAccount(steamAccountId);
   }
 
-  async get(familyId: string): Promise<FamilySummary> {
+  async get(familyId: string): Promise<Family> {
     const family = await this.families.find(familyId);
     if (!family) throw familyNotFound();
     return family;

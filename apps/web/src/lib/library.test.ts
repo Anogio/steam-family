@@ -1,5 +1,5 @@
+import type { Game, Member } from '@steam-family/api-types';
 import { describe, expect, test } from 'vitest';
-import type { Game, Member } from './api-types';
 import { formatPlaytime } from './format';
 import { describeLibrary, filterGames, groupByTag, isPlaytimeKnown } from './library';
 

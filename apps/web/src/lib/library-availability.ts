@@ -1,4 +1,4 @@
-import type { LibraryAvailability } from './api-types';
+import type { LibraryAvailability } from '@steam-family/api-types';
 import { callApi } from './client-api';
 
 export async function isLibraryPublic(steamId64: string): Promise<boolean> {

@@ -11,12 +11,12 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
+import type { Tag } from '@steam-family/api-types';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../families/family-access.guard.ts';
 import { appidPipe, nameSchema, uuidPipe, ZodPipe } from '../shared/validation.ts';
-import type { FamilyTag } from './tags.repository.ts';
 import { TagsService } from './tags.service.ts';
 
 const tagSchema = z.object({ name: nameSchema('Tag name', 40) }, { error: 'Tag name is required' });
@@ -28,7 +28,7 @@ export class TagsController {
   constructor(private readonly tags: TagsService) {}
 
   @Get()
-  list(@Param('familyId') familyId: string): Promise<FamilyTag[]> {
+  list(@Param('familyId') familyId: string): Promise<Tag[]> {
     return this.tags.list(familyId);
   }
 
@@ -37,7 +37,7 @@ export class TagsController {
     @Param('familyId') familyId: string,
     @Body(new ZodPipe(tagSchema)) body: TagBody,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<FamilyTag> {
+  ): Promise<Tag> {
     return this.tags.create(familyId, body.name, user.userId);
   }
 
