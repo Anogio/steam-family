@@ -1,9 +1,8 @@
 import type { Game, GameReviews, Member, Note, Tag } from '@steam-family/api-types';
-import { useState } from 'react';
-import { Avatar } from '@/components/avatar';
+import type { CSSProperties } from 'react';
 import { GameCover } from '@/components/game-cover';
+import { NoteCard } from '@/components/note-card';
 import { StoreLink } from '@/components/store-link';
-import { ThumbIcon } from '@/components/thumb-icon';
 import ui from '@/components/ui.module.css';
 import { formatDate, formatPlaytime, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
@@ -14,6 +13,8 @@ import styles from './game-list.module.css';
 export interface GameCardContext {
   tags: Tag[];
   members: Member[];
+  colors: Map<string, string>;
+  longestPlaytime: number;
   currentSteamAccountId: string;
   onEditTags: (game: Game) => void;
   onEditNote: (game: Game) => void;
@@ -34,18 +35,42 @@ export function GameList({ games, ...context }: GameListProps) {
 
 type GameCardProps = GameCardContext & { game: Game; reviews: GameReviews | undefined };
 
-function GameCard({ game, reviews, tags, members, ...props }: GameCardProps) {
+function GameCard({
+  game,
+  reviews,
+  tags,
+  members,
+  colors,
+  longestPlaytime,
+  ...props
+}: GameCardProps) {
+  const playtimes = game.playtimes.flatMap((playtime) => {
+    const member = members.find(
+      (candidate) => candidate.steamAccountId === playtime.steamAccountId,
+    );
+    if (!member) return [];
+    const style = { '--member': colors.get(playtime.steamAccountId) } as CSSProperties;
+    return [{ ...playtime, style, name: memberName(member), known: sharesPlaytime(member) }];
+  });
+  const recentPlaytimes = playtimes
+    .flatMap(({ playtime2weeks, ...playtime }) =>
+      playtime2weeks ? [{ ...playtime, playtime2weeks }] : [],
+    )
+    .toSorted((a, b) => b.playtime2weeks - a.playtime2weeks);
+  const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
   const gameTags = tags.filter((tag) => game.tagIds.includes(tag.id));
-  const hasOwnNote = game.notes.some(
-    (note) => note.author.steamAccountId === props.currentSteamAccountId,
-  );
+  const isOwnNote = (note: Note) => note.author.steamAccountId === props.currentSteamAccountId;
+
   return (
     <li className={styles.game}>
       <GameCover game={game} />
-      <div className={styles.body}>
+      <div className={styles.heading}>
         <h3 className={styles.name}>
           <StoreLink game={game} />
         </h3>
+        <p className={styles.total}>
+          {isPlaytimeKnown ? formatPlaytime(game.playtimeForever) : 'Unknown'}
+        </p>
         <p className={styles.reviews}>
           {reviews && (
             <span title={pluralize(reviews.reviewCount, 'Steam review')}>
@@ -53,96 +78,88 @@ function GameCard({ game, reviews, tags, members, ...props }: GameCardProps) {
             </span>
           )}
         </p>
-        <Players game={game} members={members} />
-        <Activity game={game} />
-        {gameTags.length > 0 && (
-          <ul className={styles.tags} aria-label="Tags">
-            {gameTags.map((tag) => (
-              <li key={tag.id}>{tag.name}</li>
+      </div>
+      <div className={styles.body}>
+        <div className={styles.bar} aria-hidden="true">
+          {playtimes
+            .filter((playtime) => playtime.playtimeForever > 0)
+            .map((playtime) => (
+              <span
+                key={playtime.steamAccountId}
+                style={{
+                  ...playtime.style,
+                  width: `${(playtime.playtimeForever / longestPlaytime) * 100}%`,
+                }}
+              />
             ))}
-          </ul>
+        </div>
+        <ul className={styles.memberPlaytimes} aria-label="Playtime by member">
+          {playtimes.map(({ steamAccountId, style, name, known, playtimeForever }) => (
+            <li key={steamAccountId} style={style}>
+              {name}{' '}
+              <span className={styles.soft}>
+                {known ? formatPlaytime(playtimeForever) : 'not shared'}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {game.playtime2weeks !== null && game.playtime2weeks > 0 && (
+          <div className={styles.recent}>
+            <p className={styles.soft}>{formatPlaytime(game.playtime2weeks)} in 2 weeks</p>
+            <ul className={styles.memberPlaytimes} aria-label="Playtime in 2 weeks by member">
+              {recentPlaytimes.map(({ steamAccountId, style, name, playtime2weeks }) => (
+                <li key={steamAccountId} style={style}>
+                  {name} <span className={styles.soft}>{formatPlaytime(playtime2weeks)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-        {game.notes.length > 0 && (
-          <ul className={styles.notes} aria-label="Notes">
-            {game.notes.map((note) => (
-              <NoteLine key={note.id} note={note} />
-            ))}
-          </ul>
-        )}
-        <div className={styles.actions}>
+        {game.addedAt && <p className={ui.hint}>Added {formatDate(game.addedAt)}</p>}
+        {game.notes.map((note) => (
+          <NoteCard
+            key={note.id}
+            note={note}
+            actions={
+              isOwnNote(note) && (
+                <button
+                  type="button"
+                  className={styles.edit}
+                  aria-label={`Edit your note on ${game.name}`}
+                  onClick={() => props.onEditNote(game)}
+                >
+                  Edit
+                </button>
+              )
+            }
+          />
+        ))}
+        <div className={styles.tags}>
+          {gameTags.map((tag) => (
+            <span key={tag.id} className={styles.tag}>
+              {tag.name}
+            </span>
+          ))}
           <button
             type="button"
+            className={styles.edit}
             aria-label={`Edit tags of ${game.name}`}
             onClick={() => props.onEditTags(game)}
           >
             {gameTags.length > 0 ? 'Edit tags' : 'Add tag'}
           </button>
-          <button
-            type="button"
-            aria-label={
-              hasOwnNote ? `Edit your note on ${game.name}` : `Add a note to ${game.name}`
-            }
-            onClick={() => props.onEditNote(game)}
-          >
-            {hasOwnNote ? 'Edit note' : 'Add note'}
-          </button>
+          {!game.notes.some(isOwnNote) && (
+            <button
+              type="button"
+              className={styles.edit}
+              aria-label={`Add a note to ${game.name}`}
+              onClick={() => props.onEditNote(game)}
+            >
+              Add note
+            </button>
+          )}
         </div>
       </div>
-    </li>
-  );
-}
-
-/** Who owns or played the game. */
-function Players({ game, members }: { game: Game; members: Member[] }) {
-  return (
-    <ul className={styles.players} aria-label="Playtime by member">
-      {game.playtimes.map(({ steamAccountId, playtimeForever }) => {
-        const member = members.find((candidate) => candidate.steamAccountId === steamAccountId);
-        if (!member) return null;
-        const name = memberName(member);
-        return (
-          <li key={steamAccountId} title={name}>
-            <Avatar url={member.avatarUrl} name={name} size={22} />
-            <span className={ui.visuallyHidden}>{name}</span>
-            {describePlaytime(member, playtimeForever)}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function describePlaytime(member: Member, minutes: number): string {
-  if (!sharesPlaytime(member)) return 'not shared';
-  return minutes > 0 ? formatPlaytime(minutes) : 'unplayed';
-}
-
-function Activity({ game }: { game: Game }) {
-  const facts = [
-    game.playtime2weeks ? `${formatPlaytime(game.playtime2weeks)} in 2 weeks` : null,
-    game.addedAt ? `Added ${formatDate(game.addedAt)}` : null,
-  ].filter((fact) => fact !== null);
-  return facts.length > 0 && <p className={ui.hint}>{facts.join(' · ')}</p>;
-}
-
-/** Long notes are cut until they are clicked, so that they don't stretch a whole row of cards. */
-function NoteLine({ note }: { note: Note }) {
-  const [expanded, setExpanded] = useState(false);
-  const author = memberName(note.author);
-  return (
-    <li>
-      <span className={note.thumbsUp ? styles.up : styles.down}>
-        <ThumbIcon up={note.thumbsUp} />
-        <span className={ui.visuallyHidden}>{note.thumbsUp ? 'Thumbs up' : 'Thumbs down'}</span>
-      </span>
-      <button
-        type="button"
-        className={styles.noteText}
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <strong>{author}</strong> {note.text}
-      </button>
     </li>
   );
 }

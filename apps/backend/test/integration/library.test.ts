@@ -126,7 +126,7 @@ describe('finding games', () => {
     expect(pages.map((page) => page.games.length)).toEqual([100, 100, 30, 0]);
     expect(new Set(pages.flatMap(appids)).size).toBe(230);
     for (const page of pages) {
-      expect(page).toMatchObject({ matchCount: 230, gameCount: 231 });
+      expect(page).toMatchObject({ matchCount: 230, gameCount: 231, longestPlaytime: 90 });
     }
     for (const offset of ['-1', '1.5', 'x']) {
       expect((await client.get(`${path}/library?offset=${offset}`)).status).toBe(400);
@@ -138,7 +138,7 @@ describe('finding games', () => {
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0 });
+    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0, longestPlaytime: 0 });
   });
 });
 

@@ -2,7 +2,7 @@
 
 import type { Game, Member, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import {
@@ -24,6 +24,8 @@ import { LibraryFilters } from './library-filters';
 import { LibraryMembers } from './library-members';
 import { NoteDialog } from './note-dialog';
 import { TagDialog } from './tag-dialog';
+
+const MEMBER_COLORS = 8;
 
 interface LibraryViewProps {
   familyId: string;
@@ -52,10 +54,20 @@ export function LibraryView({
 
   const query = toGameQuery(state, tags, members, currentSteamAccountId);
   const results = useGames(gamesPath(familyId, query), revision, first);
-  const { gameCount, matchCount } = results.page ?? first.page;
+  const { gameCount, matchCount, longestPlaytime } = results.page ?? first.page;
   const isFiltered =
     query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.annotated;
   const grouped = state.groupedByTag && tags.length > 0;
+  const colors = useMemo(
+    () =>
+      new Map(
+        members.map((member, index) => [
+          member.steamAccountId,
+          `var(--member-${index % MEMBER_COLORS})`,
+        ]),
+      ),
+    [members],
+  );
   const unknownMembers = members.filter(isOwnershipUnknown);
 
   function toggleTag(tagId: string) {
@@ -96,6 +108,8 @@ export function LibraryView({
   const cardContext = {
     tags,
     members,
+    colors,
+    longestPlaytime,
     currentSteamAccountId,
     onEditTags: setTaggedGame,
     onEditNote: setAnnotatedGame,
@@ -112,7 +126,7 @@ export function LibraryView({
   return (
     <div className={styles.library}>
       <h1 className={ui.visuallyHidden}>Library</h1>
-      <LibraryMembers members={members} />
+      <LibraryMembers members={members} colors={colors} />
 
       {unknownMembers.length > 0 && gameCount > 0 && (
         <p className={styles.notice}>

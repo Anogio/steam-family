@@ -16,8 +16,15 @@
   gap: 0.6rem;
 }
 
+.member > :first-child {
+  box-shadow:
+    0 0 0 2px var(--page),
+    0 0 0 5px var(--member);
+}
+
 .memberText {
   display: grid;
+  padding-left: 0.25rem;
   line-height: 1.3;
 }
 
@@ -223,7 +230,7 @@
   .chips {
     flex-wrap: nowrap;
     margin: 0 -1.25rem;
-    padding: 3px 1.25rem;
+    padding: 5px 1.25rem;
     overflow-x: auto;
     scrollbar-width: none;
   }

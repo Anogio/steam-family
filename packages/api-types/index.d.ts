@@ -76,6 +76,8 @@ export interface GamePage {
   matchCount: number;
   /** Games in the whole library. */
   gameCount: number;
+  /** The most played game of the whole library, in minutes. */
+  longestPlaytime: number;
 }
 
 /** What Steam's users think of a game. */
