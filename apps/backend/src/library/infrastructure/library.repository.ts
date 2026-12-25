@@ -106,7 +106,7 @@ export class LibraryRepository {
     return rows;
   }
 
-  /** One row per game that at least one current member owns, according to their latest snapshot. */
+  /** One row per game that a current member owns or has played, according to their latest snapshot. */
   async listGames(familyId: string, query: LibraryQuery): Promise<GameRecord[]> {
     const conditions = [sql`true`];
     if (query.appid !== undefined) conditions.push(sql`sg.appid = ${query.appid}`);
@@ -162,7 +162,7 @@ export class LibraryRepository {
       JOIN games g ON g.appid = sg.appid
       WHERE ${sql.join(conditions, sql` AND `)}
       GROUP BY g.appid
-      HAVING bool_or(sg.is_owned)
+      HAVING bool_or(sg.is_owned OR sg.playtime_forever > 0)
       ORDER BY ${ORDER_BY[query.sort]}
     `);
     return rows;

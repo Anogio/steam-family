@@ -52,7 +52,7 @@ Private libraries were also checked against the real Steam API, with accounts th
 - Filtering by several tags shows games that have all of them.
 - "Unplayed by me" includes games that only other members own.
 - Playtime on borrowed games counts like any other. It is stored in the same table, where `is_owned`
-  only decides which games the family has and how many each member owns.
+  only decides how many games each member owns. Played games are listed even if no member owns them.
 - Snapshot rows use a composite primary key instead of a separate id.
 - Added beyond the specification: a name search and sorting by name.
 

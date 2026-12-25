@@ -97,13 +97,10 @@ describe('borrowed games', () => {
     expect((await memberSnapshot(aliceId)).gameCount).toBe(2);
   });
 
-  test('are left out when no member owns them', async () => {
-    app.steam.borrows(ALICE, game(30, 40, 7), game(77, 40, 7));
+  test('are listed when someone played them, even if no member owns them', async () => {
+    app.steam.borrows(ALICE, game(77, 40, 7), game(78, 0));
     await app.collect(aliceId);
-    expect(appids((await client.get(`${path}/library`)).body)).toEqual([30, 10, 20]);
-    expect((await client.get(`${path}/library/77`)).status).toBe(404);
-    await client.delete(`${path}/members/${bobId}`);
-    expect(appids((await client.get(`${path}/library`)).body)).toEqual([10, 20]);
+    expect(appids((await client.get(`${path}/library`)).body)).toEqual([30, 10, 77, 20]);
   });
 });
 
