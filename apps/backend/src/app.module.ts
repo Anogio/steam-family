@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module.ts';
 import { DatabaseModule } from './database/database.module.ts';
 import { FamiliesModule } from './families/families.module.ts';
 import { LibraryModule } from './library/library.module.ts';
+import { NotesModule } from './notes/notes.module.ts';
 import { ErrorFilter } from './shared/error.filter.ts';
 import { HealthController } from './shared/health.controller.ts';
 import { SteamDirectoryModule } from './steam/steam-directory.module.ts';
@@ -15,6 +16,7 @@ import { TagsModule } from './tags/tags.module.ts';
     AuthModule,
     FamiliesModule,
     LibraryModule,
+    NotesModule,
     SteamDirectoryModule,
     TagsModule,
   ],

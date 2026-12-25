@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { GamePage, Member, SortOrder } from '@steam-family/api-types';
 import { type SQL, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
+import { isoTimestamp } from '../../database/sql.ts';
+import { NOTE_JSON, NOTES_WITH_AUTHOR } from '../../notes/note-json.ts';
 
 /** A member as stored, before anything is derived from it. */
 export type MemberRecord = Omit<Member, 'libraryState'>;
@@ -16,6 +18,8 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
+  /** Only games that someone in the family wrote a note about. */
+  annotated?: boolean;
   appid?: number;
 }
 
@@ -97,6 +101,12 @@ export class LibraryRepository {
         WHERE t.family_id = ${familyId}
         GROUP BY tg.appid
       ),
+      notes_by_game AS (
+        SELECT n.appid, json_agg(${NOTE_JSON} ORDER BY n.created_at DESC, n.id) AS notes
+        FROM ${NOTES_WITH_AUTHOR}
+        WHERE n.family_id = ${familyId}
+        GROUP BY n.appid
+      ),
       library AS (
         SELECT
           g.appid,
@@ -113,6 +123,7 @@ export class LibraryRepository {
             ORDER BY sg.playtime_forever DESC, latest.steam_account_id
           ) AS playtimes,
           coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '{}') AS "tagIds",
+          coalesce((SELECT notes FROM notes_by_game WHERE appid = g.appid), '[]') AS notes,
           array_agg(latest.steam_account_id) FILTER (WHERE sg.playtime_forever > 0) AS played_by
         FROM latest_snapshots latest
         JOIN library_snapshot_games sg ON sg.snapshot_id = latest.snapshot_id
@@ -121,7 +132,8 @@ export class LibraryRepository {
         HAVING bool_or(sg.is_owned OR sg.playtime_forever > 0)
       ),
       matches AS (
-        SELECT appid, name, "iconUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds"
+        SELECT appid, name, "iconUrl", "playtimeForever", "playtime2weeks", playtimes, "tagIds",
+          notes
         FROM library
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
       ),
@@ -157,13 +169,10 @@ function filterConditions(filter: GameFilter): SQL[] {
     conditions.push(sql`"tagIds" @> ARRAY[${tagIds}]`);
   }
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
+  if (filter.annotated) conditions.push(sql`json_array_length(notes) > 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
   }
   if (filter.appid !== undefined) conditions.push(sql`appid = ${filter.appid}`);
   return conditions;
-}
-
-function isoTimestamp(column: SQL): SQL {
-  return sql`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 }

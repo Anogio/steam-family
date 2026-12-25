@@ -57,6 +57,8 @@ export interface Game {
   playtime2weeks: number | null;
   playtimes: MemberPlaytime[];
   tagIds: string[];
+  /** Newest first. */
+  notes: Note[];
 }
 
 export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'playtime_asc' | 'name_asc';
@@ -70,6 +72,32 @@ export interface GamePage {
   gameCount: number;
   /** The most played game of the whole library, in minutes. */
   longestPlaytime: number;
+}
+
+/** What a member thinks of a game. Each member has at most one per game and family. */
+export interface Note {
+  id: string;
+  /** Possibly someone who has left the family since. */
+  author: {
+    steamAccountId: string;
+    steamId64: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+  text: string;
+  thumbsUp: boolean;
+  createdAt: string;
+}
+
+/** A note outside of the game it is about. */
+export interface GameNote extends Note {
+  game: { appid: number; name: string; iconUrl: string | null };
+}
+
+/** Up to 20 notes, newest first. */
+export interface NotePage {
+  notes: GameNote[];
+  noteCount: number;
 }
 
 export interface Tag {

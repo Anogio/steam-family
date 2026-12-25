@@ -12,6 +12,8 @@ interface LibraryFiltersProps {
   /** `false` when the user's own playtime is unknown. */
   canFilterUnplayed: boolean;
   onOnlyUnplayedChange: (onlyUnplayed: boolean) => void;
+  onlyAnnotated: boolean;
+  onOnlyAnnotatedChange: (onlyAnnotated: boolean) => void;
 }
 
 export function LibraryFilters({
@@ -23,6 +25,8 @@ export function LibraryFilters({
   onlyUnplayed,
   canFilterUnplayed,
   onOnlyUnplayedChange,
+  onlyAnnotated,
+  onOnlyAnnotatedChange,
 }: LibraryFiltersProps) {
   return (
     <div className={styles.filters}>
@@ -46,6 +50,14 @@ export function LibraryFilters({
           Unplayed by me
         </button>
         {!canFilterUnplayed && <span className={ui.hint}>Your playtime is not shared</span>}
+        <button
+          type="button"
+          className={styles.chip}
+          aria-pressed={onlyAnnotated}
+          onClick={() => onOnlyAnnotatedChange(!onlyAnnotated)}
+        >
+          Annotated
+        </button>
         {tags.length > 0 && <span className={styles.divider} aria-hidden="true" />}
         {tags.map((tag) => (
           <button

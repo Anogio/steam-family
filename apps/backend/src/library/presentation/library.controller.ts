@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../../families/family-access.guard.ts';
-import { appidPipe, ZodPipe } from '../../shared/validation.ts';
+import { appidPipe, offsetSchema, storableText, ZodPipe } from '../../shared/validation.ts';
 import { GetFamilyLibrary } from '../application/get-family-library.ts';
 
 const flagSchema = z
@@ -13,7 +13,9 @@ const flagSchema = z
   .transform((value) => value === 'true');
 
 const gameQuerySchema = z.object({
-  search: z.string().trim().max(200, 'Search for 200 characters or fewer').default(''),
+  search: storableText()
+    .pipe(z.string().trim().max(200, 'Search for 200 characters or fewer'))
+    .default(''),
   sort: z
     .enum(['playtime_desc', 'recent_playtime_desc', 'playtime_asc', 'name_asc'], {
       error: 'Unknown sort order',
@@ -27,12 +29,8 @@ const gameQuerySchema = z.object({
     .pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
   untagged: flagSchema,
   unplayedByMe: flagSchema,
-  offset: z.coerce
-    .number({ error: 'Invalid offset' })
-    .int('Invalid offset')
-    .min(0, 'Invalid offset')
-    .max(2_147_483_647, 'Invalid offset')
-    .default(0),
+  annotated: flagSchema,
+  offset: offsetSchema,
 });
 
 @Controller('families/:familyId/library')

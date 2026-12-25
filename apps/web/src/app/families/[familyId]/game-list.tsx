@@ -1,5 +1,6 @@
-import type { Game, Member, Tag } from '@steam-family/api-types';
+import type { Game, Member, Note, Tag } from '@steam-family/api-types';
 import type { CSSProperties } from 'react';
+import { NoteCard } from '@/components/note-card';
 import { formatPlaytime } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
 import styles from './library.module.css';
@@ -10,7 +11,9 @@ export interface GameRowContext {
   members: Member[];
   colors: Map<string, string>;
   longestPlaytime: number;
+  currentSteamAccountId: string;
   onEditTags: (game: Game) => void;
+  onEditNote: (game: Game) => void;
 }
 
 type GameListProps = GameRowContext & { games: Game[] };
@@ -27,7 +30,7 @@ export function GameList({ games, ...rowProps }: GameListProps) {
 
 type GameRowProps = GameRowContext & { game: Game };
 
-function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: GameRowProps) {
+function GameRow({ game, tags, members, colors, longestPlaytime, ...props }: GameRowProps) {
   const playtimes = game.playtimes.flatMap((playtime) => {
     const member = members.find(
       (candidate) => candidate.steamAccountId === playtime.steamAccountId,
@@ -37,6 +40,7 @@ function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: G
     return [{ ...playtime, style, name: memberName(member), known: sharesPlaytime(member) }];
   });
   const gameTags = tags.filter((tag) => game.tagIds.includes(tag.id));
+  const isOwnNote = (note: Note) => note.author.steamAccountId === props.currentSteamAccountId;
   const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
 
   return (
@@ -65,10 +69,20 @@ function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: G
             type="button"
             className={styles.editTags}
             aria-label={`Edit tags of ${game.name}`}
-            onClick={() => onEditTags(game)}
+            onClick={() => props.onEditTags(game)}
           >
             {gameTags.length > 0 ? 'Edit' : 'Add tag'}
           </button>
+          {!game.notes.some(isOwnNote) && (
+            <button
+              type="button"
+              className={styles.editTags}
+              aria-label={`Add a note to ${game.name}`}
+              onClick={() => props.onEditNote(game)}
+            >
+              Add note
+            </button>
+          )}
         </div>
       </div>
       <div className={styles.playtime}>
@@ -111,6 +125,28 @@ function GameRow({ game, tags, members, colors, longestPlaytime, onEditTags }: G
           <div className={styles.recent}>{formatPlaytime(game.playtime2weeks)} in 2 weeks</div>
         )}
       </div>
+      {game.notes.length > 0 && (
+        <div className={styles.notes}>
+          {game.notes.map((note) => (
+            <NoteCard
+              key={note.id}
+              note={note}
+              actions={
+                isOwnNote(note) && (
+                  <button
+                    type="button"
+                    className={styles.editTags}
+                    aria-label={`Edit your note on ${game.name}`}
+                    onClick={() => props.onEditNote(game)}
+                  >
+                    Edit
+                  </button>
+                )
+              }
+            />
+          ))}
+        </div>
+      )}
     </li>
   );
 }

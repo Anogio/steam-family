@@ -1,4 +1,4 @@
-import type { CurrentUser, Family, GamePage, Member, Tag } from '@steam-family/api-types';
+import type { CurrentUser, Family, GamePage, Member, NotePage, Tag } from '@steam-family/api-types';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -36,4 +36,5 @@ export const getFamily = cache((id: string) => get<Family>(`/families/${encodeUR
 export const getMembers = (id: string) =>
   get<Member[]>(`/families/${encodeURIComponent(id)}/members`);
 export const getGames = (id: string, query: GameQuery) => get<GamePage>(gamesPath(id, query));
+export const getNotes = (id: string) => get<NotePage>(`/families/${encodeURIComponent(id)}/notes`);
 export const getTags = (id: string) => get<Tag[]>(`/families/${encodeURIComponent(id)}/tags`);

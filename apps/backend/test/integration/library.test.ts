@@ -39,6 +39,7 @@ describe('aggregation', () => {
         { steamAccountId: bobId, playtimeForever: 50, playtime2weeks: null },
       ],
       tagIds: [],
+      notes: [],
     });
     expect(body.games[0].playtime2weeks).toBeNull();
   });
@@ -86,6 +87,7 @@ describe('finding games', () => {
     await app.collect(aliceId);
     expect(appids(await find('search=%20PORTAL%20'))).toEqual([1]);
     expect(appids(await find('search=%25'))).toEqual([2]);
+    expect(appids(await find('search=zel%00da'))).toEqual([3]);
     expect(await find('search=_')).toMatchObject({ games: [], matchCount: 0, gameCount: 5 });
   });
 

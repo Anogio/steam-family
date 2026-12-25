@@ -31,6 +31,7 @@ export function FamilyNav({ familyId }: { familyId: string }) {
   const base = `/families/${familyId}`;
   const links = [
     { href: base, label: 'Library' },
+    { href: `${base}/new`, label: 'New' },
     { href: `${base}/members`, label: 'Members' },
     { href: `${base}/tags`, label: 'Tags' },
   ];

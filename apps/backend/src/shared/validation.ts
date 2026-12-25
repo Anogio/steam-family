@@ -20,10 +20,14 @@ export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.in
   }
 }
 
+/** PostgreSQL cannot store NUL characters, so they are dropped. */
+export function storableText(requiredMessage?: string) {
+  return z.string({ error: requiredMessage }).transform((value) => value.replaceAll('\0', ''));
+}
+
 /** Trims, normalizes Unicode and collapses inner whitespace, so look-alike names compare equal. */
 export function nameSchema(label: string, maxLength: number) {
-  return z
-    .string({ error: `${label} is required` })
+  return storableText(`${label} is required`)
     .transform((value) => value.normalize('NFC').trim().replace(/\s+/g, ' '))
     .pipe(
       z
@@ -40,6 +44,14 @@ export const appidPipe = new ZodPipe(
     .positive('Invalid AppID')
     .max(2_147_483_647, 'Invalid AppID'),
 );
+
+/** How many entries of a list to skip. */
+export const offsetSchema = z.coerce
+  .number({ error: 'Invalid offset' })
+  .int('Invalid offset')
+  .min(0, 'Invalid offset')
+  .max(2_147_483_647, 'Invalid offset')
+  .default(0);
 
 export const steamId64Schema = z
   .string({ error: 'steamId64 must be a string' })

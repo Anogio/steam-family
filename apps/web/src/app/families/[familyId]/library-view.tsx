@@ -21,6 +21,7 @@ import styles from './library.module.css';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
 import { LibraryMembers } from './library-members';
+import { NoteDialog } from './note-dialog';
 import { TagDialog } from './tag-dialog';
 
 const MEMBER_COLORS = 8;
@@ -47,9 +48,11 @@ export function LibraryView({
   const [sort, setSort] = useState<SortOrder>('playtime_desc');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [onlyUnplayed, setOnlyUnplayed] = useState(false);
+  const [onlyAnnotated, setOnlyAnnotated] = useState(false);
   const [grouped, setGrouped] = useState(false);
-  const [editedGame, setEditedGame] = useState<Game | null>(null);
-  /** Increases when tags change, so that lists follow. */
+  const [taggedGame, setTaggedGame] = useState<Game | null>(null);
+  const [annotatedGame, setAnnotatedGame] = useState<Game | null>(null);
+  /** Increases when tags or notes change, so that lists follow. */
   const [revision, setRevision] = useState(0);
 
   const canFilterUnplayed = members.some(
@@ -59,11 +62,13 @@ export function LibraryView({
     search: useDebounced(search.trim(), SEARCH_DELAY_MS),
     tagIds: selectedTagIds,
     unplayedByMe: onlyUnplayed && canFilterUnplayed,
+    annotated: onlyAnnotated,
     sort,
   };
   const results = useGames(gamesPath(familyId, query), revision, firstPage);
   const { gameCount, matchCount, longestPlaytime } = results.page ?? firstPage;
-  const isFiltered = search.trim() !== '' || selectedTagIds.length > 0 || query.unplayedByMe;
+  const isFiltered =
+    search.trim() !== '' || selectedTagIds.length > 0 || query.unplayedByMe || onlyAnnotated;
   const colors = useMemo(
     () =>
       new Map(
@@ -86,6 +91,11 @@ export function LibraryView({
     setSearch('');
     setSelectedTagIds([]);
     setOnlyUnplayed(false);
+    setOnlyAnnotated(false);
+  }
+
+  function reloadGames() {
+    setRevision((current) => current + 1);
   }
 
   async function setAssigned(appid: number, tagId: string, assigned: boolean) {
@@ -93,12 +103,12 @@ export function LibraryView({
       assigned ? 'PUT' : 'DELETE',
       `/families/${familyId}/tags/${tagId}/games/${appid}`,
     );
-    setEditedGame((current) => {
+    setTaggedGame((current) => {
       if (current?.appid !== appid) return current;
       const others = current.tagIds.filter((id) => id !== tagId);
       return { ...current, tagIds: assigned ? [...others, tagId] : others };
     });
-    setRevision((current) => current + 1);
+    reloadGames();
   }
 
   async function createTag(appid: number, name: string) {
@@ -107,7 +117,15 @@ export function LibraryView({
     await setAssigned(appid, tag.id, true);
   }
 
-  const rowContext = { tags, members, colors, longestPlaytime, onEditTags: setEditedGame };
+  const rowContext = {
+    tags,
+    members,
+    colors,
+    longestPlaytime,
+    currentSteamAccountId,
+    onEditTags: setTaggedGame,
+    onEditNote: setAnnotatedGame,
+  };
   const groups = [
     ...tags.map((tag) => ({
       key: tag.id,
@@ -143,6 +161,8 @@ export function LibraryView({
             onlyUnplayed={query.unplayedByMe}
             canFilterUnplayed={canFilterUnplayed}
             onOnlyUnplayedChange={setOnlyUnplayed}
+            onlyAnnotated={onlyAnnotated}
+            onOnlyAnnotatedChange={setOnlyAnnotated}
           />
           <LibraryDisplay
             matchCount={matchCount}
@@ -175,13 +195,24 @@ export function LibraryView({
         </>
       )}
 
-      {editedGame && (
+      {taggedGame && (
         <TagDialog
-          game={editedGame}
+          game={taggedGame}
           tags={tags}
-          onToggle={(tagId, assigned) => setAssigned(editedGame.appid, tagId, assigned)}
-          onCreate={(name) => createTag(editedGame.appid, name)}
-          onClose={() => setEditedGame(null)}
+          onToggle={(tagId, assigned) => setAssigned(taggedGame.appid, tagId, assigned)}
+          onCreate={(name) => createTag(taggedGame.appid, name)}
+          onClose={() => setTaggedGame(null)}
+        />
+      )}
+      {annotatedGame && (
+        <NoteDialog
+          familyId={familyId}
+          game={annotatedGame}
+          note={annotatedGame.notes.find(
+            (note) => note.author.steamAccountId === currentSteamAccountId,
+          )}
+          onChange={reloadGames}
+          onClose={() => setAnnotatedGame(null)}
         />
       )}
     </div>

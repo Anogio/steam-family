@@ -9,6 +9,8 @@ export interface GameQuery {
   untagged?: boolean;
   /** Only games that the user never played, whether or not they own them. */
   unplayedByMe: boolean;
+  /** Only games that someone in the family wrote a note about. */
+  annotated: boolean;
   sort: SortOrder;
 }
 
@@ -16,6 +18,7 @@ export const DEFAULT_GAME_QUERY: GameQuery = {
   search: '',
   tagIds: [],
   unplayedByMe: false,
+  annotated: false,
   sort: 'playtime_desc',
 };
 
@@ -25,6 +28,7 @@ export function gamesPath(familyId: string, query: GameQuery): string {
   if (query.tagIds.length > 0) parameters.set('tags', query.tagIds.join(','));
   if (query.untagged) parameters.set('untagged', 'true');
   if (query.unplayedByMe) parameters.set('unplayedByMe', 'true');
+  if (query.annotated) parameters.set('annotated', 'true');
   return `/families/${encodeURIComponent(familyId)}/library?${parameters}`;
 }
 

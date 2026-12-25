@@ -37,7 +37,7 @@ export class ApiClient {
 
   get = (path: string) => this.send('GET', path);
   post = (path: string, body?: unknown) => this.send('POST', path, body);
-  put = (path: string) => this.send('PUT', path);
+  put = (path: string, body?: unknown) => this.send('PUT', path, body);
   patch = (path: string, body: unknown) => this.send('PATCH', path, body);
   delete = (path: string) => this.send('DELETE', path);
 
