@@ -37,13 +37,21 @@ export function nameSchema(label: string, maxLength: number) {
     );
 }
 
-export const appidPipe = new ZodPipe(
-  z.coerce
-    .number({ error: 'Invalid AppID' })
-    .int('Invalid AppID')
-    .positive('Invalid AppID')
-    .max(2_147_483_647, 'Invalid AppID'),
-);
+export const appidSchema = z.coerce
+  .number<string>({ error: 'Invalid AppID' })
+  .int('Invalid AppID')
+  .positive('Invalid AppID')
+  .max(2_147_483_647, 'Invalid AppID');
+
+export const appidPipe = new ZodPipe(appidSchema);
+
+/** A query parameter such as `a,b,c`, without duplicates. */
+export function commaSeparated() {
+  return z
+    .string()
+    .default('')
+    .transform((value) => [...new Set(value.split(',').filter(Boolean))]);
+}
 
 /** How many entries of a list to skip. */
 export const offsetSchema = z.coerce

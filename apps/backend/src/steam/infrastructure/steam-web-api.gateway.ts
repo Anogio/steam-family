@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { SteamProfile } from '@steam-family/api-types';
+import type { GameReviews, SteamProfile } from '@steam-family/api-types';
 import { z } from 'zod';
 import {
   type FriendIdsResult,
@@ -45,6 +45,28 @@ const profilesSchema = z.object({
 
 const friendsSchema = z.object({
   friendslist: z.object({ friends: z.array(z.object({ steamid: z.string() })) }),
+});
+
+const reviewsSchema = z.object({
+  response: z.object({
+    store_items: z.array(
+      z.object({
+        // Zero for games that left the store.
+        appid: z.number(),
+        reviews: z
+          .object({
+            summary_filtered: z
+              .object({
+                review_count: z.number(),
+                percent_positive: z.number(),
+                review_score_label: z.string(),
+              })
+              .optional(),
+          })
+          .optional(),
+      }),
+    ),
+  }),
 });
 
 /** Steam's code for "no match". */
@@ -160,6 +182,32 @@ export class SteamWebApiGateway extends SteamGateway {
       owned: owned.map(toSteamGame),
       borrowed: borrowed.map(toSteamGame),
     };
+  }
+
+  /** The store's API is public but undocumented. */
+  async getReviews(appids: number[]): Promise<GameReviews[]> {
+    const { response } = await this.request(
+      '/IStoreBrowseService/GetItems/v1/',
+      {
+        input_json: JSON.stringify({
+          ids: appids.map((id) => ({ appid: id })),
+          context: { language: 'english', country_code: 'US' },
+          data_request: { include_reviews: true },
+        }),
+      },
+      reviewsSchema,
+      INTERACTIVE_POLICY,
+    );
+    return response.store_items.flatMap(({ appid: id, reviews }) => {
+      const summary = reviews?.summary_filtered;
+      if (!summary || summary.review_count === 0) return [];
+      return {
+        appid: id,
+        label: summary.review_score_label,
+        percentPositive: summary.percent_positive,
+        reviewCount: summary.review_count,
+      };
+    });
   }
 
   private async request<T extends z.ZodType>(

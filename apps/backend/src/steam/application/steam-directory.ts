@@ -1,11 +1,16 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { FriendList, LibraryAvailability, SteamProfile } from '@steam-family/api-types';
+import type {
+  FriendList,
+  GameReviews,
+  LibraryAvailability,
+  SteamProfile,
+} from '@steam-family/api-types';
 import { AppError } from '../../shared/errors.ts';
 import { type AccountReference, parseAccountReference } from '../domain/account-reference.ts';
 import { SteamAccountsRepository } from '../infrastructure/steam-accounts.repository.ts';
 import { SteamGateway } from './steam-gateway.ts';
 
-/** Finds accounts to add to a family. Steam offers no search by display name. */
+/** Looks things up on Steam without storing them. Steam offers no search by display name. */
 @Injectable()
 export class SteamDirectory {
   constructor(
@@ -55,6 +60,10 @@ export class SteamDirectory {
   async getLibraryAvailability(steamId64: string): Promise<LibraryAvailability> {
     const { kind } = await this.steam.getLibrary(steamId64);
     return { kind };
+  }
+
+  getReviews(appids: number[]): Promise<GameReviews[]> {
+    return this.steam.getReviews(appids);
   }
 
   private async fetchProfile(reference: AccountReference): Promise<SteamProfile | undefined> {

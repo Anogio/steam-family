@@ -4,6 +4,7 @@ import type { NotePage } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useState } from 'react';
 import { NoteCard } from '@/components/note-card';
+import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
@@ -52,7 +53,7 @@ export function NoteFeed({ familyId, firstPage }: NoteFeedProps) {
               {note.game.iconUrl && (
                 <img src={note.game.iconUrl} alt="" width={24} height={24} loading="lazy" />
               )}
-              {note.game.name}
+              <StoreLink game={note.game} />
             </h2>
             <NoteCard note={note} />
           </li>

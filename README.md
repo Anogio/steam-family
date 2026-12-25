@@ -88,6 +88,8 @@ Integration tests create their own databases and never touch your development da
 - **The API key sees more than the public does:** its owner's library, even a private one, and the
   "friends only" libraries of its owner's friends. With another account's key, some of these become
   unavailable. Friend lists get no such exception.
+- **Reviews** come from the store's API, which is public but undocumented. They are not stored. If
+  Steam does not answer, games show without them.
 - **There is no search by display name.** People are found among the signed-in user's Steam friends,
   which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - All users share the quota of one key.

@@ -1,8 +1,11 @@
-import type { Game, Member, Note, Tag } from '@steam-family/api-types';
+import type { Game, GameReviews, Member, Note, Tag } from '@steam-family/api-types';
 import type { CSSProperties } from 'react';
 import { NoteCard } from '@/components/note-card';
-import { formatPlaytime } from '@/lib/format';
+import { StoreLink } from '@/components/store-link';
+import ui from '@/components/ui.module.css';
+import { formatPlaytime, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
+import { useGameReviews } from '@/lib/use-game-reviews';
 import styles from './library.module.css';
 
 /** What every list of the library needs to show its rows. */
@@ -19,18 +22,27 @@ export interface GameRowContext {
 type GameListProps = GameRowContext & { games: Game[] };
 
 export function GameList({ games, ...rowProps }: GameListProps) {
+  const reviews = useGameReviews(games);
   return (
     <ul className={styles.games}>
       {games.map((game) => (
-        <GameRow key={game.appid} game={game} {...rowProps} />
+        <GameRow key={game.appid} game={game} reviews={reviews.get(game.appid)} {...rowProps} />
       ))}
     </ul>
   );
 }
 
-type GameRowProps = GameRowContext & { game: Game };
+type GameRowProps = GameRowContext & { game: Game; reviews: GameReviews | undefined };
 
-function GameRow({ game, tags, members, colors, longestPlaytime, ...props }: GameRowProps) {
+function GameRow({
+  game,
+  reviews,
+  tags,
+  members,
+  colors,
+  longestPlaytime,
+  ...props
+}: GameRowProps) {
   const playtimes = game.playtimes.flatMap((playtime) => {
     const member = members.find(
       (candidate) => candidate.steamAccountId === playtime.steamAccountId,
@@ -58,7 +70,14 @@ function GameRow({ game, tags, members, colors, longestPlaytime, ...props }: Gam
         <span className={styles.icon} style={{ height: 32 }} />
       )}
       <div>
-        <h3 className={styles.gameName}>{game.name}</h3>
+        <h3 className={styles.gameName}>
+          <StoreLink game={game} />
+        </h3>
+        {reviews && (
+          <p className={ui.hint} title={pluralize(reviews.reviewCount, 'Steam review')}>
+            {reviews.label} · {reviews.percentPositive}%
+          </p>
+        )}
         <div className={styles.tags}>
           {gameTags.map((tag) => (
             <span key={tag.id} className={styles.tag}>
@@ -71,7 +90,7 @@ function GameRow({ game, tags, members, colors, longestPlaytime, ...props }: Gam
             aria-label={`Edit tags of ${game.name}`}
             onClick={() => props.onEditTags(game)}
           >
-            {gameTags.length > 0 ? 'Edit' : 'Add tag'}
+            {gameTags.length > 0 ? 'Edit tags' : 'Add tag'}
           </button>
           {!game.notes.some(isOwnNote) && (
             <button

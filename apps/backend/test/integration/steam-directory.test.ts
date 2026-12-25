@@ -104,3 +104,16 @@ test('requires a session', async () => {
   expect((await app.anonymous().get(`/steam/profile?reference=${BOB}`)).status).toBe(401);
   expect((await app.anonymous().get(availabilityPath(BOB))).status).toBe(401);
 });
+
+test('returns the reviews of the requested games', async () => {
+  const review = { appid: 10, label: 'Very Positive', percentPositive: 93, reviewCount: 5 };
+  app.steam.reviews = new Map([[10, review]]);
+  expect((await alice.get('/steam/reviews?appids=10,20,10')).body).toEqual([review]);
+  const tooMany = Array.from({ length: 101 }, (_, index) => index + 1).join(',');
+  for (const appids of ['', 'abc', '0', tooMany]) {
+    expect((await alice.get(`/steam/reviews?appids=${appids}`)).status).toBe(400);
+  }
+  app.steam.reviews = null;
+  expect((await alice.get('/steam/reviews?appids=10')).status).toBe(503);
+  expect((await app.anonymous().get('/steam/reviews?appids=10')).status).toBe(401);
+});

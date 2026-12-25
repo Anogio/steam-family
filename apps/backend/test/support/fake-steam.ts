@@ -1,4 +1,4 @@
-import type { SteamProfile } from '@steam-family/api-types';
+import type { GameReviews, SteamProfile } from '@steam-family/api-types';
 import {
   type FriendIdsResult,
   type LibraryResult,
@@ -27,6 +27,8 @@ export class FakeSteam extends SteamGateway {
   private readonly borrowedGames = new Map<string, SteamGame[]>();
   readonly unknownProfiles = new Set<string>();
   profilesFail = false;
+  /** Reviews by AppID, or `null` while Steam fails. */
+  reviews: Map<number, GameReviews> | null = new Map();
   /** Every library request, in order. */
   readonly requestedLibraries: string[] = [];
   /** Runs while a library request is in flight. */
@@ -39,6 +41,7 @@ export class FakeSteam extends SteamGateway {
     this.customUrls.clear();
     this.unknownProfiles.clear();
     this.profilesFail = false;
+    this.reviews = new Map();
     this.requestedLibraries.length = 0;
     this.onLibraryRequest = async () => {};
   }
@@ -84,6 +87,11 @@ export class FakeSteam extends SteamGateway {
         avatarUrl: null,
         profileUrl: null,
       }));
+  }
+
+  async getReviews(appids: number[]): Promise<GameReviews[]> {
+    if (!this.reviews) throw new SteamApiError('Steam could not be reached');
+    return appids.flatMap((appid) => this.reviews?.get(appid) ?? []);
   }
 
   async getLibrary(steamId64: string): Promise<LibraryResult> {

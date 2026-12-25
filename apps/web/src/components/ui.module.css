@@ -115,3 +115,11 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.storeLink {
+  text-decoration: none;
+}
+
+.storeLink:hover {
+  text-decoration: underline;
+}

@@ -1,4 +1,5 @@
-import type { SteamProfile } from '@steam-family/api-types';
+import type { GameReviews, SteamProfile } from '@steam-family/api-types';
+
 export interface SteamGame {
   appid: number;
   name: string | null;
@@ -34,4 +35,6 @@ export abstract class SteamGateway {
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getLibrary(steamId64: string): Promise<LibraryResult>;
+  /** Games without reviews are absent from the result. */
+  abstract getReviews(appids: number[]): Promise<GameReviews[]>;
 }

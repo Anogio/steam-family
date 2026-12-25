@@ -74,6 +74,15 @@ export interface GamePage {
   longestPlaytime: number;
 }
 
+/** What Steam's users think of a game. */
+export interface GameReviews {
+  appid: number;
+  /** Steam's own wording, such as "Very Positive". */
+  label: string;
+  percentPositive: number;
+  reviewCount: number;
+}
+
 /** What a member thinks of a game. Each member has at most one per game and family. */
 export interface Note {
   id: string;

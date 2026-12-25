@@ -4,7 +4,13 @@ import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../../families/family-access.guard.ts';
-import { appidPipe, offsetSchema, storableText, ZodPipe } from '../../shared/validation.ts';
+import {
+  appidPipe,
+  commaSeparated,
+  offsetSchema,
+  storableText,
+  ZodPipe,
+} from '../../shared/validation.ts';
 import { GetFamilyLibrary } from '../application/get-family-library.ts';
 
 const flagSchema = z
@@ -21,12 +27,7 @@ const gameQuerySchema = z.object({
       error: 'Unknown sort order',
     })
     .default('playtime_desc'),
-  /** Comma-separated tag IDs. */
-  tags: z
-    .string()
-    .default('')
-    .transform((value) => [...new Set(value.split(',').filter(Boolean))])
-    .pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
+  tags: commaSeparated().pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
   untagged: flagSchema,
   unplayedByMe: flagSchema,
   annotated: flagSchema,

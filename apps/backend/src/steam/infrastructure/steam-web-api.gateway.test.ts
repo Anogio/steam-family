@@ -175,3 +175,32 @@ describe('resolveCustomUrl', () => {
     await expect(gateway.resolveCustomUrl('robin')).rejects.toBeInstanceOf(SteamApiError);
   });
 });
+
+test('getReviews leaves out games that Steam has no reviews for', async () => {
+  const summary = (review_count: number) => ({
+    review_count,
+    percent_positive: 93,
+    review_score: 8,
+    review_score_label: 'Very Positive',
+  });
+  const { gateway, fetchFn } = gatewayAnswering(
+    json({
+      response: {
+        store_items: [
+          { appid: 10, reviews: { summary_filtered: summary(22592) } },
+          { appid: 20, reviews: { summary_filtered: summary(0) } },
+          { appid: 30 },
+          { id: 40, appid: 0, success: 15 },
+        ],
+      },
+    }),
+  );
+  expect(await gateway.getReviews([10, 20, 30, 40])).toEqual([
+    { appid: 10, label: 'Very Positive', percentPositive: 93, reviewCount: 22592 },
+  ]);
+  const url = new URL(String(fetchFn.mock.calls[0]?.[0]));
+  expect(JSON.parse(url.searchParams.get('input_json') ?? '')).toMatchObject({
+    ids: [{ appid: 10 }, { appid: 20 }, { appid: 30 }, { appid: 40 }],
+    data_request: { include_reviews: true },
+  });
+});
