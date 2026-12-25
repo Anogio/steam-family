@@ -27,8 +27,8 @@ const appids = (library: { games: { appid: number }[] }) => library.games.map((i
 describe('aggregation', () => {
   test('lists shared games once, with summed and individual playtime', async () => {
     const { body } = await client.get(`${path}/library`);
-    expect(appids(body)).toEqual([30, 10, 20]);
-    expect(body.games[1]).toEqual({
+    expect(appids(body)).toEqual([10, 30, 20]);
+    expect(body.games[0]).toEqual({
       appid: 10,
       name: 'Game 10',
       iconUrl: null,
@@ -43,7 +43,7 @@ describe('aggregation', () => {
       notes: [],
       addedAt: null,
     });
-    expect(body.games[0].playtime2weeks).toBeNull();
+    expect(body.games[1].playtime2weeks).toBeNull();
   });
 
   test('shows what each member has now', async () => {
@@ -64,6 +64,7 @@ describe('aggregation', () => {
 
   test('sorts as requested and rejects unknown orders', async () => {
     const sorted = async (sort: string) => client.get(`${path}/library?sort=${sort}`);
+    expect(appids((await sorted('playtime_desc')).body)).toEqual([30, 10, 20]);
     expect(appids((await sorted('recent_playtime_desc')).body)).toEqual([10, 30, 20]);
     expect(appids((await sorted('name_asc')).body)).toEqual([10, 20, 30]);
     expect((await sorted('random')).status).toBe(400);
@@ -126,7 +127,7 @@ describe('finding games', () => {
     expect(pages.map((page) => page.games.length)).toEqual([100, 100, 30, 0]);
     expect(new Set(pages.flatMap(appids)).size).toBe(230);
     for (const page of pages) {
-      expect(page).toMatchObject({ matchCount: 230, gameCount: 231, longestPlaytime: 90 });
+      expect(page).toMatchObject({ matchCount: 230, gameCount: 231 });
     }
     for (const offset of ['-1', '1.5', 'x']) {
       expect((await client.get(`${path}/library?offset=${offset}`)).status).toBe(400);
@@ -138,7 +139,7 @@ describe('finding games', () => {
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0, longestPlaytime: 0 });
+    expect(await find('')).toEqual({ games: [], matchCount: 0, gameCount: 0 });
   });
 });
 
@@ -202,7 +203,7 @@ describe('borrowed games', () => {
   test('are listed when someone played them, even if no member owns them', async () => {
     app.steam.borrows(ALICE, game(77, 40, 7), game(78, 0));
     await app.collect(aliceId);
-    expect(appids((await client.get(`${path}/library`)).body)).toEqual([30, 10, 77, 20]);
+    expect(appids((await client.get(`${path}/library`)).body)).toEqual([77, 10, 30, 20]);
   });
 });
 

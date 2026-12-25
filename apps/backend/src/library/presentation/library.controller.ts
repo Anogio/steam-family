@@ -26,7 +26,7 @@ const gameQuerySchema = z.object({
     .enum(['playtime_desc', 'recent_playtime_desc', 'name_asc', 'added_desc'], {
       error: 'Unknown sort order',
     })
-    .default('playtime_desc'),
+    .default('recent_playtime_desc'),
   tags: commaSeparated().pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
   untagged: flagSchema,
   unplayedByMe: flagSchema,

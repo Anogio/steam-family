@@ -135,8 +135,7 @@ export class LibraryRepository {
         (SELECT coalesce(json_agg(to_jsonb(page) - 'position' ORDER BY position), '[]') FROM page)
           AS games,
         (SELECT count(*)::int FROM matches) AS "matchCount",
-        (SELECT count(*)::int FROM library) AS "gameCount",
-        (SELECT coalesce(max("playtimeForever"), 0)::int FROM library) AS "longestPlaytime"
+        (SELECT count(*)::int FROM library) AS "gameCount"
     `);
     const [page] = rows;
     if (!page) throw new Error('The library query returned no row');

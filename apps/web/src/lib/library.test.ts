@@ -14,7 +14,7 @@ const parse = (address: string) => parseLibraryState(new URLSearchParams(address
 const PLAIN = parse('');
 
 test('gamesPath only names the filters in use', () => {
-  expect(gamesPath('f1', PLAIN)).toBe('/families/f1/library?sort=playtime_desc');
+  expect(gamesPath('f1', PLAIN)).toBe('/families/f1/library?sort=recent_playtime_desc');
   expect(
     gamesPath('f1', {
       search: 'R&D 100%',

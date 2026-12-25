@@ -62,6 +62,7 @@
   padding: 0.5rem 0.85rem 0.85rem;
 }
 
+/* How the playtime is split between members. */
 .bar {
   flex: none;
   display: flex;

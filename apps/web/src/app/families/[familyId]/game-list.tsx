@@ -14,7 +14,6 @@ export interface GameCardContext {
   tags: Tag[];
   members: Member[];
   colors: Map<string, string>;
-  longestPlaytime: number;
   currentSteamAccountId: string;
   onEditTags: (game: Game) => void;
   onEditNote: (game: Game) => void;
@@ -35,15 +34,7 @@ export function GameList({ games, ...context }: GameListProps) {
 
 type GameCardProps = GameCardContext & { game: Game; reviews: GameReviews | undefined };
 
-function GameCard({
-  game,
-  reviews,
-  tags,
-  members,
-  colors,
-  longestPlaytime,
-  ...props
-}: GameCardProps) {
+function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardProps) {
   const playtimes = game.playtimes.flatMap((playtime) => {
     const member = members.find(
       (candidate) => candidate.steamAccountId === playtime.steamAccountId,
@@ -86,10 +77,7 @@ function GameCard({
             .map((playtime) => (
               <span
                 key={playtime.steamAccountId}
-                style={{
-                  ...playtime.style,
-                  width: `${(playtime.playtimeForever / longestPlaytime) * 100}%`,
-                }}
+                style={{ ...playtime.style, flexGrow: playtime.playtimeForever }}
               />
             ))}
         </div>

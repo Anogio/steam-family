@@ -54,7 +54,7 @@ export function LibraryView({
 
   const query = toGameQuery(state, tags, members, currentSteamAccountId);
   const results = useGames(gamesPath(familyId, query), revision, first);
-  const { gameCount, matchCount, longestPlaytime } = results.page ?? first.page;
+  const { gameCount, matchCount } = results.page ?? first.page;
   const isFiltered =
     query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.annotated;
   const grouped = state.groupedByTag && tags.length > 0;
@@ -109,7 +109,6 @@ export function LibraryView({
     tags,
     members,
     colors,
-    longestPlaytime,
     currentSteamAccountId,
     onEditTags: setTaggedGame,
     onEditNote: setAnnotatedGame,

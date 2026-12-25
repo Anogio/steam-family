@@ -17,11 +17,11 @@ export interface GameQuery {
 /** What the address of the library says. */
 export type LibraryState = Omit<GameQuery, 'untagged'> & { groupedByTag: boolean };
 
-const DEFAULT_SORT: SortOrder = 'playtime_desc';
+const DEFAULT_SORT: SortOrder = 'recent_playtime_desc';
 /** In the order in which they are offered. */
 export const SORT_LABELS: Record<SortOrder, string> = {
-  playtime_desc: 'Most played',
   recent_playtime_desc: 'Most played recently',
+  playtime_desc: 'Most played',
   added_desc: 'Recently added',
   name_asc: 'Name',
 };
