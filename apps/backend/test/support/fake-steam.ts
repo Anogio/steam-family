@@ -1,6 +1,5 @@
 import {
   type FriendIdsResult,
-  type GamePlaytime,
   type LibraryResult,
   SteamApiError,
   type SteamGame,
@@ -26,8 +25,6 @@ export class FakeSteam extends SteamGateway {
   /** Account by custom URL name. */
   readonly customUrls = new Map<string, string>();
   private readonly borrowedGames = new Map<string, SteamGame[]>();
-  /** `failing` stands for an endpoint that Steam changed or removed. */
-  keyOwnerPlaytime: GamePlaytime[] | 'failing' = [];
   readonly unknownProfiles = new Set<string>();
   profilesFail = false;
   /** Every library request, in order. */
@@ -39,7 +36,6 @@ export class FakeSteam extends SteamGateway {
     this.libraries.clear();
     this.friends.clear();
     this.borrowedGames.clear();
-    this.keyOwnerPlaytime = [];
     this.customUrls.clear();
     this.unknownProfiles.clear();
     this.profilesFail = false;
@@ -88,12 +84,6 @@ export class FakeSteam extends SteamGateway {
         avatarUrl: null,
         profileUrl: null,
       }));
-  }
-
-  async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {
-    if (this.keyOwnerPlaytime === 'failing')
-      throw new SteamApiError('Steam answered with HTTP 404');
-    return this.keyOwnerPlaytime;
   }
 
   async getLibrary(steamId64: string): Promise<LibraryResult> {

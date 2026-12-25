@@ -20,16 +20,10 @@ export type LibraryResult =
   | {
       kind: 'available';
       owned: SteamGame[];
-      /** Games played through family sharing. */
+      /** Games played through family sharing. Never contains an owned game. */
       borrowed: SteamGame[];
     }
   | { kind: 'unavailable' };
-
-/** Total playtime on one game, in minutes. */
-export interface GamePlaytime {
-  appid: number;
-  playtimeForever: number;
-}
 
 /** `unavailable` means the account hides its friend list. */
 export type FriendIdsResult = { kind: 'available'; steamId64s: string[] } | { kind: 'unavailable' };
@@ -46,6 +40,4 @@ export abstract class SteamGateway {
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getLibrary(steamId64: string): Promise<LibraryResult>;
-  /** Everything the API key's owner ever played, borrowed games included. Steam never says who. */
-  abstract getKeyOwnerPlaytime(): Promise<GamePlaytime[]>;
 }

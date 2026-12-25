@@ -97,18 +97,6 @@ describe('borrowed games', () => {
     expect((await memberSnapshot(aliceId)).gameCount).toBe(2);
   });
 
-  test('keep their playtime after Steam stops listing them', async () => {
-    app.steam.borrows(ALICE, game(30, 40, 7));
-    await app.collect(aliceId);
-    app.steam.borrows(ALICE);
-    await app.query('UPDATE library_snapshots SET snapshot_date = snapshot_date - 1');
-    await app.collect(aliceId);
-    // A second collection on the same day replaces the snapshot that it reads from.
-    await app.collect(aliceId);
-    const { body } = await client.get(`${path}/library/30`);
-    expect(body).toMatchObject({ playtimeForever: 540, playtime2weeks: null });
-  });
-
   test('are left out when no member owns them', async () => {
     app.steam.borrows(ALICE, game(30, 40, 7), game(77, 40, 7));
     await app.collect(aliceId);
@@ -116,23 +104,6 @@ describe('borrowed games', () => {
     expect((await client.get(`${path}/library/77`)).status).toBe(404);
     await client.delete(`${path}/members/${bobId}`);
     expect(appids((await client.get(`${path}/library`)).body)).toEqual([10, 20]);
-  });
-
-  test('come from the full history for the owner of the API key only', async () => {
-    const owned = [1, 2, 3, 4, 5].map((appid) => game(appid, appid * 11));
-    app.steam.owns(ALICE, ...owned);
-    app.steam.keyOwnerPlaytime = [...owned, game(30, 60)];
-    await app.collect(aliceId);
-    await app.collect(bobId);
-    const { body } = await client.get(`${path}/library/30`);
-    expect(body.playtimeForever).toBe(560);
-    expect((await memberSnapshot(aliceId)).gameCount).toBe(5);
-    expect((await memberSnapshot(bobId)).gameCount).toBe(2);
-  });
-
-  test('do not prevent a collection when Steam refuses to list them', async () => {
-    app.steam.keyOwnerPlaytime = 'failing';
-    expect(await app.collect(aliceId)).toEqual({ kind: 'success', gameCount: 2 });
   });
 });
 

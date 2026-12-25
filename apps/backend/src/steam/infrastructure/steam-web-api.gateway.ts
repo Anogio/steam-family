@@ -2,7 +2,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import {
   type FriendIdsResult,
-  type GamePlaytime,
   type LibraryResult,
   SteamApiError,
   type SteamGame,
@@ -29,10 +28,6 @@ const gameSchema = z.object({
 
 const librarySchema = z.object({
   response: z.object({ game_count: minutes.optional(), games: z.array(gameSchema).optional() }),
-});
-
-const keyOwnerPlaytimeSchema = z.object({
-  response: z.object({ games: z.array(z.object({ appid, playtime_forever: minutes })) }),
 });
 
 const profilesSchema = z.object({
@@ -165,19 +160,6 @@ export class SteamWebApiGateway extends SteamGateway {
       owned: owned.map(toSteamGame),
       borrowed: borrowed.map(toSteamGame),
     };
-  }
-
-  async getKeyOwnerPlaytime(): Promise<GamePlaytime[]> {
-    const { response } = await this.request(
-      '/IPlayerService/ClientGetLastPlayedTimes/v1/',
-      {},
-      keyOwnerPlaytimeSchema,
-      LIBRARY_POLICY,
-    );
-    return response.games.map((game) => ({
-      appid: game.appid,
-      playtimeForever: game.playtime_forever,
-    }));
   }
 
   private async request<T extends z.ZodType>(

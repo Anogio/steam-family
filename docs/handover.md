@@ -31,11 +31,7 @@ Private libraries were also checked against the real Steam API, with accounts th
   account's can therefore make some libraries unavailable. Friend lists get no such exception.
 - **Borrowed games** are missing from the owned games by default. `include_family_licenses=true`, which
   Steam does not document, adds those that were played, with their total playtime. `game_count` leaves
-  them out. This was only checked with members of one Steam family.
-- **Some played free games** are listed by neither, such as Team Fortress 2 for one account.
-- **The key also returns everything its owner ever played** (`ClientGetLastPlayedTimes`, which Steam
-  does not document). The answer names no account, so it is matched by comparing playtime. The
-  collection works without it.
+  them out. It works for accounts in other Steam families too.
 - **Zero playtime for every game** means the member hides their total playtime. Steam does not say
   so explicitly. The interface shows "playtime not shared". Someone who really never played anything
   looks the same. The member can change it in their Steam privacy settings.
@@ -66,7 +62,8 @@ Private libraries were also checked against the real Steam API, with accounts th
   friends, which needs a public friend list, or by profile link, custom URL name or SteamID64.
 - "Friends only" libraries can be read only for Steam friends of the API key's owner. Steam sign-in
   gives no access to a user's data.
-- The playtime of some free games is only known for the owner of the API key.
+- Steam leaves some played free games out of an account's library, such as Team Fortress 2 for one
+  account. Their playtime is not shown.
 - History grows by about one row per game, per member, per day. Nothing deletes old snapshots.
 - `pnpm audit` reports one moderate advisory in `esbuild`, through `drizzle-kit`. It affects
   esbuild's development server, which is not used here, and it is absent from the images.

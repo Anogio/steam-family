@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AccountLock } from '../../database/account-lock.ts';
 import { describeError } from '../../shared/errors.ts';
-import { type GamePlaytime, SteamGateway } from '../../steam/application/steam-gateway.ts';
+import { SteamGateway } from '../../steam/application/steam-gateway.ts';
 import { SteamAccountsRepository } from '../../steam/infrastructure/steam-accounts.repository.ts';
 import type { CollectionOutcome } from '../domain/collection-report.ts';
-import { isHistoryOf, mergeLibrary } from '../domain/played-games.ts';
 import { SnapshotsRepository } from '../infrastructure/snapshots.repository.ts';
 
 /** The only implementation of library collection. Callers decide which accounts to collect. */
@@ -67,29 +66,8 @@ export class CollectLibraries {
       await this.accounts.recordSyncStatus(account.id, 'unavailable');
       return { kind: 'unavailable' };
     }
-    const { owned, borrowed } = library;
-    const [keyOwnerPlaytime, previous] = await Promise.all([
-      this.findKeyOwnerPlaytime(account.id),
-      this.snapshots.findLatestEntries(account.id),
-    ]);
-    const fullHistory = isHistoryOf(owned, keyOwnerPlaytime) ? keyOwnerPlaytime : [];
-    const entries = mergeLibrary({ owned, borrowed, fullHistory, previous });
-    await this.snapshots.saveDailySnapshot(account.id, entries, new Date());
-    return { kind: 'success', gameCount: owned.length };
-  }
-
-  /** Only an addition: without it, the rest of the library is still worth saving. */
-  private async findKeyOwnerPlaytime(steamAccountId: string): Promise<GamePlaytime[]> {
-    try {
-      return await this.steam.getKeyOwnerPlaytime();
-    } catch (error) {
-      this.logger.warn({
-        event: 'key_owner_playtime_not_collected',
-        steamAccountId,
-        reason: describeError(error),
-      });
-      return [];
-    }
+    await this.snapshots.saveDailySnapshot(account.id, library, new Date());
+    return { kind: 'success', gameCount: library.owned.length };
   }
 
   private async recordFailure(steamAccountId: string, error: unknown): Promise<CollectionOutcome> {

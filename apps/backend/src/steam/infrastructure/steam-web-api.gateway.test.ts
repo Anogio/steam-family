@@ -137,15 +137,6 @@ describe('getLibrary', () => {
   });
 });
 
-test('getKeyOwnerPlaytime rejects an answer without games', async () => {
-  const { gateway } = gatewayAnswering(
-    json({ response: { games: [{ appid: 10, playtime_forever: 90, first_playtime: 1 }] } }),
-    json({ response: {} }),
-  );
-  expect(await gateway.getKeyOwnerPlaytime()).toEqual([{ appid: 10, playtimeForever: 90 }]);
-  await expect(gateway.getKeyOwnerPlaytime()).rejects.toBeInstanceOf(SteamApiError);
-});
-
 test('getProfiles requests at most 100 accounts at a time', async () => {
   const { gateway, fetchFn } = gatewayAnswering(json({ response: { players: [] } }));
   await gateway.getProfiles(Array.from({ length: 150 }, () => ID));
