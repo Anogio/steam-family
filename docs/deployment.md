@@ -16,7 +16,7 @@ The application runs on Railway, in the `steam-family` project. `.railway/railwa
 Pushing to `main` deploys `web`, `backend` and `worker` once the GitHub Actions checks of that commit
 pass. Until then the deployments are `WAITING`. If the checks fail or are cancelled, Railway skips the
 commit and the previous version keeps running. The next commit that passes also brings the skipped
-changes.
+changes. Running the checks again does not revive a skipped deployment: push a new commit instead.
 
 The backend applies pending migrations before each deployment. If a migration fails, Railway cancels
 the deployment and the previous version keeps running. The services deploy independently, so a
