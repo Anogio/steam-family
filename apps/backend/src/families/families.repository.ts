@@ -32,13 +32,14 @@ export class FamiliesRepository {
     });
   }
 
+  /** The first family joined comes first: it is the one that opens by default. */
   async listForAccount(steamAccountId: string): Promise<Family[]> {
     return this.db
       .select({ id: families.id, name: families.name })
       .from(families)
       .innerJoin(familyMemberships, eq(familyMemberships.familyId, families.id))
       .where(eq(familyMemberships.steamAccountId, steamAccountId))
-      .orderBy(families.createdAt, families.id);
+      .orderBy(familyMemberships.joinedAt, families.id);
   }
 
   async find(familyId: string): Promise<Family | undefined> {

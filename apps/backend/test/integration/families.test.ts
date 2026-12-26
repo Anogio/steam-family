@@ -161,6 +161,20 @@ test('an added member who logs in later keeps the same account and sees the fami
   expect(await app.query('SELECT 1 FROM users')).toHaveLength(2);
 });
 
+test('families are listed in the order the user joined them', async () => {
+  const older = await createFamily(ALICE);
+  const newer = await createFamily(CAROL);
+  await app.addMember(newer.client, newer.path, BOB);
+  await app.addMember(older.client, older.path, BOB);
+
+  const bob = await app.signIn(BOB);
+
+  expect((await bob.get('/families')).body).toMatchObject([
+    { id: newer.familyId },
+    { id: older.familyId },
+  ]);
+});
+
 describe('removing a member', () => {
   test('keeps the account, its history and its other families', async () => {
     const home = await createFamily(ALICE);
