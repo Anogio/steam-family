@@ -8,6 +8,7 @@ import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { memberName } from '@/lib/library';
+import { type NewsKind, newsPath } from '@/lib/news';
 import { useAction } from '@/lib/use-action';
 import { useGameReviews } from '@/lib/use-game-reviews';
 import { GameList } from '../game-list';
@@ -24,10 +25,12 @@ interface NewsFeedProps {
   currentSteamAccountId: string;
   members: Member[];
   initialTags: Tag[];
+  /** Shows only these, or everything. */
+  kind: NewsKind | undefined;
   firstPage: NewsPage;
 }
 
-export function NewsFeed({ familyId, firstPage, ...family }: NewsFeedProps) {
+export function NewsFeed({ familyId, kind, firstPage, ...family }: NewsFeedProps) {
   const [{ items, itemCount, games }, setPage] = useState(firstPage);
   const { pending, error, run } = useAction();
   const reviews = useGameReviews(games);
@@ -38,7 +41,7 @@ export function NewsFeed({ familyId, firstPage, ...family }: NewsFeedProps) {
   });
 
   function loadPage(offset: number) {
-    return callApi<NewsPage>('GET', `/families/${familyId}/news?offset=${offset}`);
+    return callApi<NewsPage>('GET', newsPath(familyId, kind, offset));
   }
 
   async function loadMore() {
@@ -60,7 +63,7 @@ export function NewsFeed({ familyId, firstPage, ...family }: NewsFeedProps) {
   return (
     <>
       {items.length === 0 ? (
-        <EmptyFeed familyId={familyId} />
+        <EmptyFeed familyId={familyId} kind={kind} />
       ) : (
         <ul className={styles.feed}>
           {items.map((item) => (
@@ -90,13 +93,16 @@ export function NewsFeed({ familyId, firstPage, ...family }: NewsFeedProps) {
   );
 }
 
-function EmptyFeed({ familyId }: { familyId: string }) {
+const NOTHING_YET = {
+  all: 'Nothing yet. Games that are new to the family show up here within a day, and comments right away.',
+  games_added: 'No new games yet. Games that are new to the family show up here within a day.',
+  comment: 'No comments yet. Add one from the card of any game.',
+};
+
+function EmptyFeed({ familyId, kind }: Pick<NewsFeedProps, 'familyId' | 'kind'>) {
   return (
     <>
-      <p>
-        Nothing yet. Games that are new to the family show up here within a day, and comments right
-        away.
-      </p>
+      <p>{NOTHING_YET[kind ?? 'all']}</p>
       <p>
         <Link href={`/families/${familyId}`} className={`${ui.button} ${ui.primary}`}>
           Go to the library

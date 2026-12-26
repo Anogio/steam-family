@@ -22,11 +22,14 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
   min-height: 2rem;
   padding: 0.15rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -47,7 +50,8 @@
   cursor: not-allowed;
 }
 
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[aria-current] {
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);

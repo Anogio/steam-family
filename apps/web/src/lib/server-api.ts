@@ -35,5 +35,5 @@ export const getFamily = cache((id: string) => get<Family>(`/families/${encodeUR
 export const getMembers = (id: string) =>
   get<Member[]>(`/families/${encodeURIComponent(id)}/members`);
 export const getGames = (path: string) => get<GamePage>(path);
-export const getNews = (id: string) => get<NewsPage>(`/families/${encodeURIComponent(id)}/news`);
+export const getNews = (path: string) => get<NewsPage>(path);
 export const getTags = (id: string) => get<Tag[]>(`/families/${encodeURIComponent(id)}/tags`);

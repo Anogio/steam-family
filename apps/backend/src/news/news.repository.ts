@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NewsPage } from '@steam-family/api-types';
+import type { NewsItem, NewsPage } from '@steam-family/api-types';
 import { sql } from 'drizzle-orm';
 import { COMMENT_JSON, COMMENTS_WITH_AUTHOR } from '../comments/comment-json.ts';
 import { DATABASE, type Database } from '../database/database.provider.ts';
@@ -23,7 +23,7 @@ export class NewsRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
   /** Newest first. The games that a member added on the same UTC day make one item. */
-  async list(familyId: string, offset: number): Promise<NewsItems> {
+  async list(familyId: string, offset: number, kind?: NewsItem['kind']): Promise<NewsItems> {
     const { rows } = await this.db.execute<NewsItems & Record<string, unknown>>(sql`
       WITH additions AS (${familyAdditions(familyId)}),
       items AS (
@@ -49,9 +49,12 @@ export class NewsRepository {
         LEFT JOIN steam_profile_cache profile ON profile.steam_account_id = account.id
         GROUP BY account.id, profile.steam_account_id, (a.added_at AT TIME ZONE 'UTC')::date
       ),
+      matches AS (
+        SELECT * FROM items ${kind ? sql`WHERE content ->> 'kind' = ${kind}` : sql``}
+      ),
       page AS (
         SELECT *, row_number() OVER (ORDER BY date DESC, id) AS position
-        FROM items
+        FROM matches
         ORDER BY position
         LIMIT ${PAGE_SIZE} OFFSET ${offset}
       )
@@ -66,7 +69,7 @@ export class NewsRepository {
           )
           FROM page
         ) AS items,
-        (SELECT count(*)::int FROM items) AS "itemCount"
+        (SELECT count(*)::int FROM matches) AS "itemCount"
     `);
     const [page] = rows;
     if (!page) throw new Error('The news query returned no row');

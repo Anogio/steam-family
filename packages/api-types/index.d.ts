@@ -112,6 +112,7 @@ export type NewsItem = { id: string; date: string } & (
 /** Up to 20 items, newest first. */
 export interface NewsPage {
   items: NewsItem[];
+  /** Items that match the request, on every page. */
   itemCount: number;
   /** The games of these items, except those that left the library since. */
   games: Game[];

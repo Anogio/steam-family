@@ -148,6 +148,25 @@ test('mixes comments and added games, newest first, 20 at a time', async () => {
   expect((await alice.get(`${path}/news?offset=-1`)).status).toBe(400);
 });
 
+test('can show only comments, or only added games', async () => {
+  app.steam.owns(ALICE, game(10, 100), game(30, 0));
+  await app.collect(aliceId);
+  await alice.put(`${path}/games/10/comment`, { text: 'Fun', grade: 8 });
+  const { body: comments } = await alice.get(`${path}/news?kind=comment`);
+  expect(comments).toMatchObject({
+    items: [{ kind: 'comment' }],
+    itemCount: 1,
+    games: [{ appid: 10 }],
+  });
+  const { body: added } = await alice.get(`${path}/news?kind=games_added`);
+  expect(added).toMatchObject({
+    items: [{ kind: 'games_added' }],
+    itemCount: 1,
+    games: [{ appid: 30 }],
+  });
+  expect((await alice.get(`${path}/news?kind=other`)).status).toBe(400);
+});
+
 test('the library tells when a game was added, and sorts by it', async () => {
   app.steam.owns(ALICE, game(10, 100), game(30, 0));
   await app.collect(aliceId);
