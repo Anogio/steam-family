@@ -1,31 +1,12 @@
 'use client';
 
-import type { Family } from '@steam-family/api-types';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import styles from './layout.module.css';
-
-export function FamilySwitcher({ families, currentId }: { families: Family[]; currentId: string }) {
-  const router = useRouter();
-  return (
-    <select
-      aria-label="Current family"
-      className={styles.switcher}
-      value={currentId}
-      onChange={(event) => router.push(`/families/${event.target.value}`)}
-    >
-      {families.map((family) => (
-        <option key={family.id} value={family.id}>
-          {family.name}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 /** In the header, or behind a button on small screens. */
 export function FamilyMenu({ children }: { children: ReactNode }) {

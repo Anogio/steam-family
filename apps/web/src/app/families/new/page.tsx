@@ -7,9 +7,13 @@ import { CreateFamilyForm } from './create-family-form';
 
 export const metadata: Metadata = { title: 'New family' };
 
-export default async function NewFamilyPage() {
-  const [user, families] = await Promise.all([getCurrentUser(), getFamilies()]);
-  const [firstFamily] = families;
+export default async function NewFamilyPage({ searchParams }: PageProps<'/families/new'>) {
+  const [{ from }, user, families] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
+    getFamilies(),
+  ]);
+  const previousFamily = families.find(({ id }) => id === from) ?? families[0];
   return (
     <main className={styles.main}>
       <h1>Create a family</h1>
@@ -19,9 +23,9 @@ export default async function NewFamilyPage() {
       <div className={styles.wide}>
         <CreateFamilyForm user={user} />
       </div>
-      {firstFamily && (
-        <Link href={`/families/${firstFamily.id}`} className={ui.hint}>
-          Back to {firstFamily.name}
+      {previousFamily && (
+        <Link href={`/families/${previousFamily.id}`} className={ui.hint}>
+          Back to {previousFamily.name}
         </Link>
       )}
     </main>

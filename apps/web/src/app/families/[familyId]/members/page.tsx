@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import ui from '@/components/ui.module.css';
 import { getCurrentUser, getFamily, getMembers } from '@/lib/server-api';
 import { AddMemberForm } from './add-member-form';
@@ -29,9 +28,6 @@ export default async function MembersPage({ params }: PageProps<'/families/[fami
       <section className={ui.section}>
         <h2>Family settings</h2>
         <FamilySettings key={family.name} family={family} />
-        <p className={ui.hint}>
-          Need a separate group? <Link href="/families/new">Create another family</Link>
-        </p>
       </section>
     </div>
   );

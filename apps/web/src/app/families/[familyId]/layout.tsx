@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { Avatar } from '@/components/avatar';
 import { memberName } from '@/lib/library';
 import { getCurrentUser, getFamilies, getFamily } from '@/lib/server-api';
-import { FamilyMenu, FamilyNav, FamilySwitcher, SignOutButton } from './header-controls';
+import { FamilySwitcher } from './family-switcher';
+import { FamilyMenu, FamilyNav, SignOutButton } from './header-controls';
 import styles from './layout.module.css';
 
 export async function generateMetadata({
@@ -26,13 +27,7 @@ export default async function FamilyLayout({
   return (
     <>
       <header className={styles.header}>
-        <div className={styles.family}>
-          {families.length > 1 ? (
-            <FamilySwitcher families={families} currentId={family.id} />
-          ) : (
-            <span className={styles.name}>{family.name}</span>
-          )}
-        </div>
+        <FamilySwitcher families={families} current={family} />
         <FamilyMenu>
           <FamilyNav familyId={family.id} />
           <div className={styles.account}>

@@ -8,28 +8,6 @@
   padding: 1rem 1.25rem;
 }
 
-.family {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 1.35rem;
-  font-weight: 700;
-}
-
-.name {
-  overflow-wrap: anywhere;
-}
-
-.switcher {
-  max-width: 16rem;
-  padding: 0.2rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
 .menuButton {
   display: none;
 }

@@ -81,6 +81,8 @@ Integration tests create their own databases and never touch your development da
 - The site can be installed as an app on phones and computers. It still needs a connection.
 - Any Steam user can sign in and create families. Every member has the same rights. The last one cannot
   leave: they delete the family instead.
+- A user can be in several families. The site opens the one they joined first, and the family's name in
+  the header switches to another.
 - The playtime of past days is kept, although nothing shows it yet. It grows by about one row per
   played game, per member, per day.
 

@@ -1,0 +1,95 @@
+.switcher {
+  min-width: 0;
+  margin-left: -0.5rem;
+}
+
+.current {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.current:hover,
+.switcher:has(:popover-open) .current {
+  background: var(--sunken);
+}
+
+.current svg {
+  flex: none;
+}
+
+.name {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Popovers are placed from the page's corner: this follows the header's centred content. */
+.list {
+  position: absolute;
+  inset: 3.75rem auto auto calc(max(0px, (100% - 76rem) / 2) + 0.75rem);
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(22rem, calc(100% - 1.5rem));
+  max-height: 70vh;
+  margin: 0;
+  padding: 0.4rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+
+.families {
+  display: grid;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.item::before {
+  content: "";
+}
+
+.item[aria-current]::before {
+  content: "✓" / "";
+}
+
+.item:hover {
+  background: var(--sunken);
+}
+
+.create {
+  margin-top: 0.4rem;
+  color: var(--ink-soft);
+}
+
+.create::before {
+  content: "+" / "";
+}
+
+.create:hover {
+  color: var(--ink);
+}
