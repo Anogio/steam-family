@@ -19,8 +19,6 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
-  /** Only games that someone in the family wrote a comment about. */
-  commented?: boolean;
   appid?: number;
 }
 
@@ -35,6 +33,12 @@ const BY_NAME = sql`name COLLATE "natural_order", appid`;
 const ORDER_BY: Record<SortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
+  // Among equal averages, the one that more members agree on comes first.
+  grade_desc: sql`
+    (SELECT avg((comment ->> 'grade')::int) FROM json_array_elements(comments) AS comment)
+      DESC NULLS LAST,
+    json_array_length(comments) DESC,
+    ${BY_NAME}`,
   name_asc: BY_NAME,
   added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,
 };
@@ -158,7 +162,6 @@ function filterConditions(filter: GameFilter): SQL[] {
     conditions.push(sql`"tagIds" @> ARRAY[${tagIds}]`);
   }
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
-  if (filter.commented) conditions.push(sql`json_array_length(comments) > 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
   }

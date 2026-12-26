@@ -71,7 +71,8 @@ export interface Game extends GameSummary {
   addedAt: string | null;
 }
 
-export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'name_asc' | 'added_desc';
+export type SortOrder =
+  'playtime_desc' | 'recent_playtime_desc' | 'grade_desc' | 'name_asc' | 'added_desc';
 
 /** Up to 100 of the games that match a request, in the requested order. */
 export interface GamePage {

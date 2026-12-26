@@ -60,10 +60,16 @@ test('each member has one comment per game, which only they can change', async (
   expect(await texts()).toEqual([['Second', 10]]);
 });
 
-test('the library can show only games with comments', async () => {
-  await write(bob, 20, 'Try this');
-  const { body } = await alice.get(`${path}/library?commented=true`);
-  expect(body).toMatchObject({ matchCount: 1, gameCount: 2, games: [{ appid: 20 }] });
+test('the library can start with the games that the family grades best', async () => {
+  app.steam.owns(ALICE, ...[10, 20, 30, 40, 50].map((appid) => game(appid, 100)));
+  await app.collect((await alice.get('/auth/me')).body.steamAccountId);
+  await write(alice, 20, 'Loved it', 10);
+  await write(bob, 20, 'Hated it', 3);
+  await write(bob, 30, 'Good', 8);
+  await write(alice, 40, 'Good', 7);
+  await write(bob, 40, 'Great', 9);
+  const { body } = await alice.get(`${path}/library?sort=grade_desc`);
+  expect(body.games.map((found: { appid: number }) => found.appid)).toEqual([40, 30, 20, 10, 50]);
 });
 
 test('rejects incomplete comments and unknown games', async () => {

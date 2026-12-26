@@ -21,11 +21,10 @@ test('gamesPath only names the filters in use', () => {
       tagIds: ['a', 'b'],
       untagged: true,
       unplayedByMe: true,
-      commented: true,
       sort: 'name_asc',
     }),
   ).toBe(
-    '/families/f1/library?search=R%26D+100%25&tags=a%2Cb&unplayedByMe=true&commented=true&sort=name_asc&untagged=true',
+    '/families/f1/library?search=R%26D+100%25&tags=a%2Cb&unplayedByMe=true&sort=name_asc&untagged=true',
   );
 });
 
@@ -39,8 +38,7 @@ describe('the address of the library', () => {
       search: 'R&D 100%',
       tagIds: ['a', 'b'],
       unplayedByMe: true,
-      commented: true,
-      sort: 'added_desc' as const,
+      sort: 'grade_desc' as const,
       groupedByTag: true,
     };
     expect(parse(libraryParameters(state).toString())).toEqual(state);

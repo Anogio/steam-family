@@ -23,14 +23,13 @@ const gameQuerySchema = z.object({
     .pipe(z.string().trim().max(200, 'Search for 200 characters or fewer'))
     .default(''),
   sort: z
-    .enum(['playtime_desc', 'recent_playtime_desc', 'name_asc', 'added_desc'], {
+    .enum(['playtime_desc', 'recent_playtime_desc', 'grade_desc', 'name_asc', 'added_desc'], {
       error: 'Unknown sort order',
     })
     .default('recent_playtime_desc'),
   tags: commaSeparated().pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
   untagged: flagSchema,
   unplayedByMe: flagSchema,
-  commented: flagSchema,
   offset: offsetSchema,
 });
 

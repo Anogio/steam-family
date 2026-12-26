@@ -56,8 +56,7 @@ export function LibraryView({
   const query = toGameQuery(state, tags, members, currentSteamAccountId);
   const results = useGames(gamesPath(familyId, query), revision, first);
   const { gameCount, matchCount } = results.page ?? first.page;
-  const isFiltered =
-    query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe || query.commented;
+  const isFiltered = query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe;
   const grouped = state.groupedByTag && tags.length > 0;
   const colors = useMemo(
     () =>
@@ -89,7 +88,7 @@ export function LibraryView({
 
   function clearFilters() {
     setSearchText('');
-    update({ search: '', tagIds: [], unplayedByMe: false, commented: false });
+    update({ search: '', tagIds: [], unplayedByMe: false });
   }
 
   function reloadGames() {
@@ -169,8 +168,6 @@ export function LibraryView({
               onlyUnplayed={query.unplayedByMe}
               canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
               onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
-              onlyCommented={query.commented}
-              onOnlyCommentedChange={(commented) => update({ commented })}
             />
             <LibraryDisplay
               matchCount={matchCount}
