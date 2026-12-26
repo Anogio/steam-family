@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { Tag } from '@steam-family/api-types';
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -8,6 +8,7 @@ import {
   isUniqueViolation,
 } from '../database/database.provider.ts';
 import { FAMILY_TAG_NAME_UNIQUE, familyTagGames, familyTags } from '../database/schema/index.ts';
+import { familyGames } from '../library/infrastructure/family-games.ts';
 import { AppError } from '../shared/errors.ts';
 
 @Injectable()
@@ -16,7 +17,14 @@ export class TagsRepository {
 
   async list(familyId: string): Promise<Tag[]> {
     return this.db
-      .select({ id: familyTags.id, name: familyTags.name, gameCount: count(familyTagGames.appid) })
+      .select({
+        id: familyTags.id,
+        name: familyTags.name,
+        // A tagged game can leave the library, for example with the member who owns it.
+        gameCount: sql<number>`(count(*) FILTER (
+          WHERE ${familyTagGames.appid} IN (SELECT ag.appid ${familyGames(familyId)})
+        ))::int`,
+      })
       .from(familyTags)
       .leftJoin(familyTagGames, eq(familyTagGames.familyTagId, familyTags.id))
       .where(eq(familyTags.familyId, familyId))

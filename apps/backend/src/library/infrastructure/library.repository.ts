@@ -5,6 +5,7 @@ import { COMMENT_JSON, COMMENTS_WITH_AUTHOR } from '../../comments/comment-json.
 import { DATABASE, type Database } from '../../database/database.provider.ts';
 import { isoTimestamp } from '../../database/sql.ts';
 import { familyAdditions } from './family-additions.ts';
+import { familyGames } from './family-games.ts';
 
 /** A member as stored, before anything is derived from it. */
 export type MemberRecord = Omit<Member, 'libraryState'>;
@@ -77,7 +78,6 @@ export class LibraryRepository {
     return rows;
   }
 
-  /** The library holds the games that a current member owns or has played. */
   async findGames(familyId: string, { sort, offset, ...filter }: GameQuery): Promise<GamePage> {
     const { rows } = await this.db.execute<GamePage & Record<string, unknown>>(sql`
       WITH additions AS (${familyAdditions(familyId)}),
@@ -117,11 +117,7 @@ export class LibraryRepository {
           (SELECT ${isoTimestamp(sql`added_at`)} FROM additions WHERE appid = g.appid)
             AS "addedAt",
           array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by
-        FROM family_memberships m
-        JOIN account_games ag ON ag.steam_account_id = m.steam_account_id
-        JOIN games g ON g.appid = ag.appid
-        WHERE m.family_id = ${familyId} AND g.is_game
-          AND (ag.status = 'owned' OR (ag.status = 'borrowed' AND ag.playtime_forever > 0))
+        ${familyGames(familyId)}
         GROUP BY g.appid
       ),
       matches AS (

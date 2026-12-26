@@ -43,6 +43,7 @@ export function LibraryFilters({
           onClick={() => onToggleTag(tag.id)}
         >
           {tag.name}
+          <span className={styles.chipCount}>{tag.gameCount}</span>
         </button>
       ))}
     </fieldset>

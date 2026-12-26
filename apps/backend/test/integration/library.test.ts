@@ -146,6 +146,18 @@ describe('finding games', () => {
   });
 });
 
+test('a tag counts the games that the library shows', async () => {
+  const { body: tag } = await client.post(`${path}/tags`, { name: 'Co-op' });
+  for (const appid of [10, 30]) await client.put(`${path}/tags/${tag.id}/games/${appid}`);
+  const counts = async () => [
+    (await client.get(`${path}/tags`)).body[0].gameCount,
+    (await client.get(`${path}/library?tags=${tag.id}`)).body.matchCount,
+  ];
+  expect(await counts()).toEqual([2, 2]);
+  await client.delete(`${path}/members/${bobId}`);
+  expect(await counts()).toEqual([1, 1]);
+});
+
 describe('store details', () => {
   test('add covers, and leave demos and tools out', async () => {
     const coverUrl = 'https://example.com/10.jpg';
