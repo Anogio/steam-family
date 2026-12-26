@@ -9,7 +9,6 @@ import {
   canFilterUnplayed,
   gamesPath,
   isOwnershipUnknown,
-  MAX_SEARCH_LENGTH,
   memberName,
   toGameQuery,
 } from '@/lib/library';
@@ -24,6 +23,7 @@ import styles from './library.module.css';
 import { LibraryBar } from './library-bar';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
+import { SearchField } from './search-field';
 import { TagDialog } from './tag-dialog';
 
 const MEMBER_COLORS = 8;
@@ -77,6 +77,11 @@ export function LibraryView({
     if (content.current && content.current.getBoundingClientRect().top < 0) {
       content.current.scrollIntoView();
     }
+  }
+
+  function clearSearch() {
+    setSearchText('');
+    update({ search: '' }, 'replace');
   }
 
   function toggleTag(tagId: string) {
@@ -135,15 +140,7 @@ export function LibraryView({
     <>
       <LibraryBar familyId={familyId} current="games">
         {gameCount > 0 && (
-          <input
-            type="search"
-            className={`${ui.input} ${styles.search}`}
-            placeholder="Find a game"
-            aria-label="Find a game"
-            maxLength={MAX_SEARCH_LENGTH}
-            value={searchText}
-            onChange={(event) => search(event.target.value)}
-          />
+          <SearchField value={searchText} onChange={search} onClear={clearSearch} />
         )}
       </LibraryBar>
       <div ref={content} className={styles.library}>
