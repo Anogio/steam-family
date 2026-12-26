@@ -72,6 +72,15 @@
   margin-bottom: -0.75rem;
 }
 
+/* The sort is next to the search, or below the filters on phones, where the bar has no room. */
+.barSort {
+  flex: none;
+}
+
+.displaySort {
+  display: none;
+}
+
 .results {
   flex: 1 0 auto;
   display: flex;
@@ -264,13 +273,18 @@
     column-gap: 0.75rem;
     margin-bottom: 0;
   }
-
-  .display select {
-    flex-basis: 100%;
-  }
 }
 
 @media (max-width: 40rem) {
+  .barSort {
+    display: none;
+  }
+
+  .displaySort {
+    display: block;
+    flex-basis: 100%;
+  }
+
   .grades {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }

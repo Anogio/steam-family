@@ -1,7 +1,5 @@
-import type { SortOrder } from '@steam-family/api-types';
-import ui from '@/components/ui.module.css';
+import type { ReactNode } from 'react';
 import { pluralize } from '@/lib/format';
-import { SORT_LABELS } from '@/lib/library';
 import styles from './library.module.css';
 
 interface LibraryDisplayProps {
@@ -12,8 +10,7 @@ interface LibraryDisplayProps {
   canGroup: boolean;
   grouped: boolean;
   onGroupedChange: (grouped: boolean) => void;
-  sort: SortOrder;
-  onSortChange: (sort: SortOrder) => void;
+  sortSelect: ReactNode;
 }
 
 export function LibraryDisplay({
@@ -24,8 +21,7 @@ export function LibraryDisplay({
   canGroup,
   grouped,
   onGroupedChange,
-  sort,
-  onSortChange,
+  sortSelect,
 }: LibraryDisplayProps) {
   return (
     <div className={styles.display}>
@@ -56,18 +52,7 @@ export function LibraryDisplay({
           Group by tag
         </label>
       )}
-      <select
-        className={ui.input}
-        aria-label="Sort by"
-        value={sort}
-        onChange={(event) => onSortChange(event.target.value as SortOrder)}
-      >
-        {Object.entries(SORT_LABELS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+      {sortSelect}
     </div>
   );
 }

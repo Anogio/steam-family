@@ -1,6 +1,6 @@
 'use client';
 
-import type { Member, Tag } from '@steam-family/api-types';
+import type { Member, SortOrder, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ui from '@/components/ui.module.css';
@@ -22,6 +22,7 @@ import { LibraryBar } from './library-bar';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
 import { SearchField } from './search-field';
+import { SortSelect } from './sort-select';
 import { useGameCards } from './use-game-cards';
 
 interface LibraryViewProps {
@@ -61,12 +62,21 @@ export function LibraryView({
   const content = useRef<HTMLDivElement>(null);
   const unknownMembers = members.filter(isOwnershipUnknown);
 
-  function search(text: string) {
-    setSearchText(text);
-    // The search field stays in reach far down the list, but its results start at the top.
+  /** The search and the sort stay in reach far down the list, but their results start at the top. */
+  function scrollToResults() {
     if (content.current && content.current.getBoundingClientRect().top < 0) {
       content.current.scrollIntoView();
     }
+  }
+
+  function search(text: string) {
+    setSearchText(text);
+    scrollToResults();
+  }
+
+  function sortBy(sort: SortOrder) {
+    update({ sort });
+    scrollToResults();
   }
 
   function clearSearch() {
@@ -99,7 +109,10 @@ export function LibraryView({
     <>
       <LibraryBar familyId={familyId} current="games">
         {gameCount > 0 && (
-          <SearchField value={searchText} onChange={search} onClear={clearSearch} />
+          <>
+            <SearchField value={searchText} onChange={search} onClear={clearSearch} />
+            <SortSelect className={styles.barSort} value={query.sort} onChange={sortBy} />
+          </>
         )}
       </LibraryBar>
       <div ref={content} className={styles.library}>
@@ -133,8 +146,9 @@ export function LibraryView({
               canGroup={tags.length > 0}
               grouped={grouped}
               onGroupedChange={(groupedByTag) => update({ groupedByTag })}
-              sort={query.sort}
-              onSortChange={(sort) => update({ sort })}
+              sortSelect={
+                <SortSelect className={styles.displaySort} value={query.sort} onChange={sortBy} />
+              }
             />
 
             {grouped ? (
