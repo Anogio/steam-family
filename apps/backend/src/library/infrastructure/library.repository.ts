@@ -39,7 +39,6 @@ const ORDER_BY: Record<SortOrder, SQL> = {
       DESC NULLS LAST,
     json_array_length(comments) DESC,
     ${BY_NAME}`,
-  name_asc: BY_NAME,
   added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,
 };
 

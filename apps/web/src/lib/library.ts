@@ -22,7 +22,6 @@ export const SORT_LABELS: Record<SortOrder, string> = {
   playtime_desc: 'Most played',
   grade_desc: 'Top rated',
   added_desc: 'Recently added',
-  name_asc: 'Name',
 };
 /** Decided by the API. */
 export const MAX_SEARCH_LENGTH = 200;

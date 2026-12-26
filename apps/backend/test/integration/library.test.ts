@@ -70,7 +70,6 @@ describe('aggregation', () => {
     const sorted = async (sort: string) => client.get(`${path}/library?sort=${sort}`);
     expect(appids((await sorted('playtime_desc')).body)).toEqual([30, 10, 20]);
     expect(appids((await sorted('recent_playtime_desc')).body)).toEqual([10, 30, 20]);
-    expect(appids((await sorted('name_asc')).body)).toEqual([10, 20, 30]);
     expect((await sorted('random')).status).toBe(400);
   });
 
@@ -112,7 +111,7 @@ describe('finding games', () => {
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    for (const sort of ['name_asc', 'playtime_desc', 'recent_playtime_desc']) {
+    for (const sort of ['playtime_desc', 'recent_playtime_desc', 'grade_desc', 'added_desc']) {
       expect(appids(await find(`sort=${sort}`))).toEqual([3, 2, 1]);
     }
   });
@@ -156,7 +155,7 @@ describe('store details', () => {
     ]);
     await app.query('UPDATE games SET store_checked_at = NULL');
     await app.runDailyCollection();
-    const { body } = await client.get(`${path}/library?sort=name_asc`);
+    const { body } = await client.get(`${path}/library?sort=grade_desc`);
     expect(body).toMatchObject({
       games: [
         { appid: 10, coverUrl },

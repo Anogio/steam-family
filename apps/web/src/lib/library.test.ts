@@ -21,10 +21,10 @@ test('gamesPath only names the filters in use', () => {
       tagIds: ['a', 'b'],
       untagged: true,
       unplayedByMe: true,
-      sort: 'name_asc',
+      sort: 'playtime_desc',
     }),
   ).toBe(
-    '/families/f1/library?search=R%26D+100%25&tags=a%2Cb&unplayedByMe=true&sort=name_asc&untagged=true',
+    '/families/f1/library?search=R%26D+100%25&tags=a%2Cb&unplayedByMe=true&sort=playtime_desc&untagged=true',
   );
 });
 
