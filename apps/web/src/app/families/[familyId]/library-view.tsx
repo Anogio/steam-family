@@ -1,10 +1,9 @@
 'use client';
 
-import type { Game, Member, Tag } from '@steam-family/api-types';
+import type { Member, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ui from '@/components/ui.module.css';
-import { callApi } from '@/lib/client-api';
 import {
   canFilterUnplayed,
   gamesPath,
@@ -15,7 +14,6 @@ import {
 import { type FirstPage, useGames } from '@/lib/use-games';
 import { useLibraryUrl } from '@/lib/use-library-url';
 import { useSearchText } from '@/lib/use-search-text';
-import { CommentDialog } from './comment-dialog';
 import { EmptyLibrary } from './empty-library';
 import { GameGroup } from './game-group';
 import { GameResults } from './game-results';
@@ -24,9 +22,7 @@ import { LibraryBar } from './library-bar';
 import { LibraryDisplay } from './library-display';
 import { LibraryFilters } from './library-filters';
 import { SearchField } from './search-field';
-import { TagDialog } from './tag-dialog';
-
-const MEMBER_COLORS = 8;
+import { useGameCards } from './use-game-cards';
 
 interface LibraryViewProps {
   familyId: string;
@@ -43,31 +39,25 @@ export function LibraryView({
   first,
   initialTags,
 }: LibraryViewProps) {
-  const [tags, setTags] = useState(initialTags);
   const { state, update } = useLibraryUrl();
   const [searchText, setSearchText] = useSearchText(state.search, (search) =>
     update({ search }, 'replace'),
   );
-  const [taggedGame, setTaggedGame] = useState<Game | null>(null);
-  const [commentedGame, setCommentedGame] = useState<Game | null>(null);
   /** Increases when tags or comments change, so that lists follow. */
   const [revision, setRevision] = useState(0);
+  const { tags, cardContext, dialogs } = useGameCards({
+    familyId,
+    currentSteamAccountId,
+    members,
+    initialTags,
+    onChange: () => setRevision((current) => current + 1),
+  });
 
   const query = toGameQuery(state, tags, members, currentSteamAccountId);
   const results = useGames(gamesPath(familyId, query), revision, first);
   const { gameCount, matchCount } = results.page ?? first.page;
   const isFiltered = query.search !== '' || query.tagIds.length > 0 || query.unplayedByMe;
   const grouped = state.groupedByTag && tags.length > 0;
-  const colors = useMemo(
-    () =>
-      new Map(
-        members.map((member, index) => [
-          member.steamAccountId,
-          `var(--member-${index % MEMBER_COLORS})`,
-        ]),
-      ),
-    [members],
-  );
   const content = useRef<HTMLDivElement>(null);
   const unknownMembers = members.filter(isOwnershipUnknown);
 
@@ -96,37 +86,6 @@ export function LibraryView({
     update({ search: '', tagIds: [], unplayedByMe: false });
   }
 
-  function reloadGames() {
-    setRevision((current) => current + 1);
-  }
-
-  async function setAssigned(appid: number, tagId: string, assigned: boolean) {
-    await callApi(
-      assigned ? 'PUT' : 'DELETE',
-      `/families/${familyId}/tags/${tagId}/games/${appid}`,
-    );
-    setTaggedGame((current) => {
-      if (current?.appid !== appid) return current;
-      const others = current.tagIds.filter((id) => id !== tagId);
-      return { ...current, tagIds: assigned ? [...others, tagId] : others };
-    });
-    reloadGames();
-  }
-
-  async function createTag(appid: number, name: string) {
-    const tag = await callApi<Tag>('POST', `/families/${familyId}/tags`, { name });
-    setTags((current) => [...current, tag].toSorted((a, b) => a.name.localeCompare(b.name)));
-    await setAssigned(appid, tag.id, true);
-  }
-
-  const cardContext = {
-    tags,
-    members,
-    colors,
-    currentSteamAccountId,
-    onEditTags: setTaggedGame,
-    onEditComment: setCommentedGame,
-  };
   const groups = [
     ...tags.map((tag) => ({
       key: tag.id,
@@ -197,26 +156,7 @@ export function LibraryView({
           </>
         )}
 
-        {taggedGame && (
-          <TagDialog
-            game={taggedGame}
-            tags={tags}
-            onToggle={(tagId, assigned) => setAssigned(taggedGame.appid, tagId, assigned)}
-            onCreate={(name) => createTag(taggedGame.appid, name)}
-            onClose={() => setTaggedGame(null)}
-          />
-        )}
-        {commentedGame && (
-          <CommentDialog
-            familyId={familyId}
-            game={commentedGame}
-            comment={commentedGame.comments.find(
-              (comment) => comment.author.steamAccountId === currentSteamAccountId,
-            )}
-            onChange={reloadGames}
-            onClose={() => setCommentedGame(null)}
-          />
-        )}
+        {dialogs}
       </div>
     </>
   );

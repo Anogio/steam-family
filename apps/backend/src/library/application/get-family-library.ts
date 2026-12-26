@@ -20,13 +20,20 @@ export class GetFamilyLibrary {
     return this.library.findGames(familyId, query);
   }
 
-  async getGame(familyId: string, appid: number): Promise<Game> {
+  /** Leaves out those that are not in the library. */
+  async listGames(familyId: string, appids: number[]): Promise<Game[]> {
+    if (appids.length === 0) return [];
     const { games } = await this.library.findGames(familyId, {
-      appid,
+      appids,
       sort: 'playtime_desc',
       offset: 0,
+      limit: appids.length,
     });
-    const [game] = games;
+    return games;
+  }
+
+  async getGame(familyId: string, appid: number): Promise<Game> {
+    const [game] = await this.listGames(familyId, [appid]);
     if (!game) {
       throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found in this library');
     }

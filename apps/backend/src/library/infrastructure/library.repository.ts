@@ -20,13 +20,15 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
-  appid?: number;
+  /** Only these games. */
+  appids?: number[];
 }
 
 export interface GameQuery extends GameFilter {
   sort: SortOrder;
   /** How many matching games to skip. */
   offset: number;
+  limit?: number;
 }
 
 const BY_NAME = sql`name COLLATE "natural_order", appid`;
@@ -78,7 +80,10 @@ export class LibraryRepository {
     return rows;
   }
 
-  async findGames(familyId: string, { sort, offset, ...filter }: GameQuery): Promise<GamePage> {
+  async findGames(
+    familyId: string,
+    { sort, offset, limit = PAGE_SIZE, ...filter }: GameQuery,
+  ): Promise<GamePage> {
     const { rows } = await this.db.execute<GamePage & Record<string, unknown>>(sql`
       WITH additions AS (${familyAdditions(familyId)}),
       tags_by_game AS (
@@ -130,7 +135,7 @@ export class LibraryRepository {
         SELECT *, row_number() OVER (ORDER BY ${ORDER_BY[sort]}) AS position
         FROM matches
         ORDER BY position
-        LIMIT ${PAGE_SIZE} OFFSET ${offset}
+        LIMIT ${limit} OFFSET ${offset}
       )
       SELECT
         (SELECT coalesce(json_agg(to_jsonb(page) - 'position' ORDER BY position), '[]') FROM page)
@@ -160,6 +165,12 @@ function filterConditions(filter: GameFilter): SQL[] {
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
   }
-  if (filter.appid !== undefined) conditions.push(sql`appid = ${filter.appid}`);
+  if (filter.appids) {
+    const appids = sql.join(
+      filter.appids.map((appid) => sql`${appid}`),
+      sql`, `,
+    );
+    conditions.push(sql`appid IN (${appids})`);
+  }
   return conditions;
 }

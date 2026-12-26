@@ -7,6 +7,8 @@ import { isoTimestamp } from '../database/sql.ts';
 import { familyAdditions } from '../library/infrastructure/family-additions.ts';
 import { ACCOUNT_JSON } from '../steam/infrastructure/account-json.ts';
 
+type NewsItems = Omit<NewsPage, 'games'>;
+
 const PAGE_SIZE = 20;
 
 const GAME_JSON = sql`json_build_object(
@@ -21,8 +23,8 @@ export class NewsRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
   /** Newest first. The games that a member added on the same UTC day make one item. */
-  async list(familyId: string, offset: number): Promise<NewsPage> {
-    const { rows } = await this.db.execute<NewsPage & Record<string, unknown>>(sql`
+  async list(familyId: string, offset: number): Promise<NewsItems> {
+    const { rows } = await this.db.execute<NewsItems & Record<string, unknown>>(sql`
       WITH additions AS (${familyAdditions(familyId)}),
       items AS (
         SELECT
@@ -39,7 +41,7 @@ export class NewsRepository {
           json_build_object(
             'kind', 'games_added',
             'member', ${ACCOUNT_JSON},
-            'games', json_agg(${GAME_JSON} ORDER BY g.name COLLATE "natural_order", g.appid)
+            'appids', json_agg(g.appid ORDER BY g.name COLLATE "natural_order", g.appid)
           )
         FROM additions a
         JOIN games g ON g.appid = a.appid

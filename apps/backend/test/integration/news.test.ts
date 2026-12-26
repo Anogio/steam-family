@@ -26,19 +26,19 @@ interface NewsItem {
   kind: string;
   date: string;
   member?: { steamId64: string };
-  games?: { appid: number }[];
+  appids?: number[];
   game?: { appid: number };
 }
 const news = async (familyPath = path) => (await alice.get(`${familyPath}/news`)).body;
 const additions = async (familyPath = path) =>
   (await news(familyPath)).items.map((item: NewsItem) => [
     item.member?.steamId64,
-    ...(item.games ?? []).map(({ appid }) => appid),
+    ...(item.appids ?? []),
   ]);
 
 test('the games that members already had are not new', async () => {
   await app.runDailyCollection();
-  expect(await news()).toEqual({ items: [], itemCount: 0 });
+  expect(await news()).toEqual({ items: [], itemCount: 0, games: [] });
 });
 
 test('groups the games that a member got on the same day', async () => {
@@ -46,7 +46,8 @@ test('groups the games that a member got on the same day', async () => {
   await app.collect(aliceId);
   app.steam.owns(ALICE, game(10, 100), game(32, 0), game(31, 0), game(33, 0));
   await app.collect(aliceId);
-  expect(await news()).toEqual({
+  const page = await news();
+  expect(page).toEqual({
     items: [
       {
         kind: 'games_added',
@@ -58,16 +59,15 @@ test('groups the games that a member got on the same day', async () => {
           displayName: 'Player 801',
           avatarUrl: null,
         },
-        games: [31, 32, 33].map((appid) => ({
-          appid,
-          name: `Game ${appid}`,
-          iconUrl: null,
-          coverUrl: null,
-        })),
+        appids: [31, 32, 33],
       },
     ],
     itemCount: 1,
+    games: expect.any(Array),
   });
+  const { games } = (await alice.get(`${path}/library?search=Game 3`)).body;
+  expect(page.games).toHaveLength(3);
+  expect(page.games).toEqual(expect.arrayContaining(games));
   await app.query(`UPDATE account_games SET added_at = added_at + '2 days' WHERE appid = 31`);
   expect(await additions()).toEqual([
     [ALICE, 31],
@@ -162,6 +162,16 @@ test('the library tells when a game was added, and sorts by it', async () => {
     [10, false],
     [20, false],
   ]);
+});
+
+test('a comment outlives the game in the library', async () => {
+  await alice.put(`${path}/games/20/comment`, { text: 'Fun', grade: 8 });
+  expect(await news()).toMatchObject({
+    items: [{ game: { appid: 20 } }],
+    games: [{ appid: 20, comments: [{ text: 'Fun' }] }],
+  });
+  await alice.delete(`${path}/members/${bobId}`);
+  expect(await news()).toMatchObject({ items: [{ game: { appid: 20 } }], games: [] });
 });
 
 test('is only for members', async () => {

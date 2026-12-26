@@ -6,7 +6,6 @@ import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { formatDate, formatMonth, formatPlaytime, formatSize, pluralize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
-import { useGameReviews } from '@/lib/use-game-reviews';
 import styles from './game-list.module.css';
 
 /** What every list of the library needs to show its games. */
@@ -19,10 +18,12 @@ export interface GameCardContext {
   onEditComment: (game: Game) => void;
 }
 
-type GameListProps = GameCardContext & { games: Game[] };
+type GameListProps = GameCardContext & {
+  games: Game[];
+  reviews: ReadonlyMap<number, GameReviews>;
+};
 
-export function GameList({ games, ...context }: GameListProps) {
-  const reviews = useGameReviews(games);
+export function GameList({ games, reviews, ...context }: GameListProps) {
   return (
     <ul className={styles.games}>
       {games.map((game) => (

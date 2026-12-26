@@ -1,63 +1,75 @@
 'use client';
 
-import type { NewsItem, NewsPage } from '@steam-family/api-types';
+import type { Game, Member, NewsItem, NewsPage, Tag } from '@steam-family/api-types';
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { CommentCard } from '@/components/comment-card';
-import { GameCover } from '@/components/game-cover';
 import { StoreLink } from '@/components/store-link';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
+import { memberName } from '@/lib/library';
 import { useAction } from '@/lib/use-action';
+import { useGameReviews } from '@/lib/use-game-reviews';
+import { GameList } from '../game-list';
+import { useGameCards } from '../use-game-cards';
 import { AddedGames } from './added-games';
 import styles from './news-feed.module.css';
+import { NewsHeader } from './news-header';
+
+/** Decided by the API. */
+const PAGE_SIZE = 20;
 
 interface NewsFeedProps {
   familyId: string;
+  currentSteamAccountId: string;
+  members: Member[];
+  initialTags: Tag[];
   firstPage: NewsPage;
 }
 
-export function NewsFeed({ familyId, firstPage }: NewsFeedProps) {
-  const [{ items, itemCount }, setPage] = useState(firstPage);
+export function NewsFeed({ familyId, firstPage, ...family }: NewsFeedProps) {
+  const [{ items, itemCount, games }, setPage] = useState(firstPage);
   const { pending, error, run } = useAction();
+  const reviews = useGameReviews(games);
+  const { cardContext, dialogs } = useGameCards({
+    familyId,
+    ...family,
+    onChange: () => void run(reload),
+  });
+
+  function loadPage(offset: number) {
+    return callApi<NewsPage>('GET', `/families/${familyId}/news?offset=${offset}`);
+  }
 
   async function loadMore() {
-    const next = await callApi<NewsPage>(
-      'GET',
-      `/families/${familyId}/news?offset=${items.length}`,
-    );
-    // What happened since the last request moves older items to a later page.
-    const known = new Set(items.map((item) => item.id));
-    setPage({
-      items: [...items, ...next.items.filter((item) => !known.has(item.id))],
-      itemCount: next.itemCount,
-    });
+    const next = await loadPage(items.length);
+    setPage((current) => mergePages([current, next]));
   }
 
-  if (items.length === 0) {
-    return (
-      <>
-        <p>
-          Nothing yet. Games that are new to the family show up here within a day, and comments
-          right away.
-        </p>
-        <p>
-          <Link href={`/families/${familyId}`} className={`${ui.button} ${ui.primary}`}>
-            Go to the library
-          </Link>
-        </p>
-      </>
-    );
+  /** Loads as many items as are shown. */
+  async function reload() {
+    const offsets = [0];
+    for (let offset = PAGE_SIZE; offset < items.length; offset += PAGE_SIZE) offsets.push(offset);
+    setPage(mergePages(await Promise.all(offsets.map(loadPage))));
   }
+
+  const renderGames = (shown: Game[]) => (
+    <GameList games={shown} reviews={reviews} {...cardContext} />
+  );
+
   return (
     <>
-      <ul className={styles.feed}>
-        {items.map((item) => (
-          <li key={item.id} className={styles.item}>
-            <NewsItemContent item={item} />
-          </li>
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <EmptyFeed familyId={familyId} />
+      ) : (
+        <ul className={styles.feed}>
+          {items.map((item) => (
+            <li key={item.id} className={styles.item}>
+              <NewsItemContent item={item} games={games} renderGames={renderGames} />
+            </li>
+          ))}
+        </ul>
+      )}
       {error && (
         <p role="alert" className={ui.error}>
           {error}
@@ -73,23 +85,72 @@ export function NewsFeed({ familyId, firstPage }: NewsFeedProps) {
           {pending ? 'Loading…' : 'Load more'}
         </button>
       )}
+      {dialogs}
     </>
   );
 }
 
-function NewsItemContent({ item }: { item: NewsItem }) {
-  if (item.kind === 'games_added') {
-    return <AddedGames member={item.member} games={item.games} date={item.date} />;
-  }
+function EmptyFeed({ familyId }: { familyId: string }) {
   return (
     <>
-      <h2 className={styles.title}>
-        <span className={styles.commentdCover}>
-          <GameCover game={item.game} />
-        </span>
-        <StoreLink game={item.game} />
-      </h2>
-      <CommentCard comment={item.comment} />
+      <p>
+        Nothing yet. Games that are new to the family show up here within a day, and comments right
+        away.
+      </p>
+      <p>
+        <Link href={`/families/${familyId}`} className={`${ui.button} ${ui.primary}`}>
+          Go to the library
+        </Link>
+      </p>
     </>
   );
+}
+
+interface NewsItemContentProps {
+  item: NewsItem;
+  games: Game[];
+  renderGames: (games: Game[]) => ReactNode;
+}
+
+function NewsItemContent({ item, games, renderGames }: NewsItemContentProps) {
+  const find = (appid: number) => games.find((game) => game.appid === appid);
+  if (item.kind === 'games_added') {
+    return (
+      <AddedGames
+        member={item.member}
+        games={item.appids.flatMap((appid) => find(appid) ?? [])}
+        date={item.date}
+        renderGames={renderGames}
+      />
+    );
+  }
+  const { comment } = item;
+  const game = find(item.game.appid);
+  return (
+    <>
+      <NewsHeader member={comment.author} date={item.date}>
+        {memberName(comment.author)} commented on{' '}
+        {game ? game.name : <StoreLink game={item.game} />}
+      </NewsHeader>
+      {game ? renderGames([game]) : <CommentCard comment={comment} />}
+    </>
+  );
+}
+
+/** What happened between two requests moves older items to a later page. */
+function mergePages(pages: NewsPage[]): NewsPage {
+  const unique = <T, K>(values: T[], key: (value: T) => K) => [
+    ...new Map(values.map((value) => [key(value), value])).values(),
+  ];
+  return {
+    items: unique(
+      pages.flatMap((page) => page.items),
+      (item) => item.id,
+    ),
+    games: unique(
+      pages.flatMap((page) => page.games),
+      (game) => game.appid,
+    ),
+    itemCount: pages.at(-1)?.itemCount ?? 0,
+  };
 }

@@ -89,7 +89,7 @@ test('rejects incomplete comments and unknown games', async () => {
     expect((await alice.put(url, body)).status).toBe(400);
   }
   expect((await write(alice, 424242, 'Hi')).status).toBe(404);
-  expect(await news()).toEqual({ items: [], itemCount: 0 });
+  expect(await news()).toEqual({ items: [], itemCount: 0, games: [] });
 });
 
 test('stays in the family it was written for, even after its author leaves', async () => {

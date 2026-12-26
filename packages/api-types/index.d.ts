@@ -106,13 +106,15 @@ export interface Comment {
 export type NewsItem = { id: string; date: string } & (
   | { kind: 'comment'; comment: Comment; game: GameSummary }
   /** Games that were new to the family, grouped by member and day. */
-  | { kind: 'games_added'; member: AccountSummary; games: GameSummary[] }
+  | { kind: 'games_added'; member: AccountSummary; appids: number[] }
 );
 
 /** Up to 20 items, newest first. */
 export interface NewsPage {
   items: NewsItem[];
   itemCount: number;
+  /** The games of these items, except those that left the library since. */
+  games: Game[];
 }
 
 export interface Tag {
