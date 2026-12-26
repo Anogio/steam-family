@@ -203,6 +203,29 @@
   width: 100%;
 }
 
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.choice .toggle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Most saves are too quick to mention. */
+.slowSave {
+  animation: appear 0s 1s backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 .choices {
   display: grid;
   max-height: 40dvh;

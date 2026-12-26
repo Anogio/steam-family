@@ -4,44 +4,59 @@ import type { Game, Tag } from '@steam-family/api-types';
 import { Dialog } from '@/components/dialog';
 import { NameForm } from '@/components/name-form';
 import ui from '@/components/ui.module.css';
-import { useAction } from '@/lib/use-action';
+import type { TagChoice } from '@/lib/tag-choices';
 import styles from './library.module.css';
+
+interface TagOption {
+  tag: Tag;
+  assigned: boolean;
+  /** What the user last decided about it, if anything. */
+  choice: TagChoice | undefined;
+}
 
 interface TagDialogProps {
   game: Game;
-  tags: Tag[];
-  onToggle: (tagId: string, assigned: boolean) => Promise<void>;
+  options: TagOption[];
+  /** Saves in the background. */
+  onChoose: (tag: Tag, wanted: boolean) => void;
   onCreate: (name: string) => Promise<void>;
   onClose: () => void;
 }
 
-export function TagDialog({ game, tags, onToggle, onCreate, onClose }: TagDialogProps) {
-  const { pending, error, run } = useAction();
-
+export function TagDialog({ game, options, onChoose, onCreate, onClose }: TagDialogProps) {
   return (
     <Dialog title={`Tags for ${game.name}`} onClose={onClose}>
-      {tags.length > 0 && (
+      {options.length > 0 && (
         <div className={styles.choices}>
-          {tags.map((tag) => (
-            <label key={tag.id} className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={game.tagIds.includes(tag.id)}
-                disabled={pending}
-                onChange={(event) => {
-                  const assigned = event.target.checked;
-                  void run(() => onToggle(tag.id, assigned));
-                }}
-              />
-              {tag.name}
-            </label>
+          {options.map(({ tag, assigned, choice }) => (
+            <div key={tag.id} className={styles.choice}>
+              <label className={styles.toggle}>
+                <input
+                  type="checkbox"
+                  checked={assigned}
+                  onChange={(event) => onChoose(tag, event.target.checked)}
+                />
+                {tag.name}
+              </label>
+              {choice?.status === 'saving' && (
+                <span className={`${ui.hint} ${styles.slowSave}`}>Saving…</span>
+              )}
+              <span role="alert" className={ui.error}>
+                {choice?.status === 'failed' && 'Not saved'}
+              </span>
+              {choice?.status === 'failed' && (
+                <button
+                  type="button"
+                  className={styles.clear}
+                  aria-label={`Try to save ${tag.name} again`}
+                  onClick={() => onChoose(tag, choice.wanted)}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           ))}
         </div>
-      )}
-      {error && (
-        <p role="alert" className={ui.error}>
-          {error}
-        </p>
       )}
       <NameForm
         label="New tag"

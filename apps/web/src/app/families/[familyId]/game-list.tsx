@@ -14,6 +14,7 @@ export interface GameCardContext {
   members: Member[];
   colors: Map<string, string>;
   currentSteamAccountId: string;
+  isTagged: (game: Game, tagId: string) => boolean;
   onEditTags: (game: Game) => void;
   onEditComment: (game: Game) => void;
 }
@@ -50,7 +51,7 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
     )
     .toSorted((a, b) => b.playtime2weeks - a.playtime2weeks);
   const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
-  const gameTags = tags.filter((tag) => game.tagIds.includes(tag.id));
+  const gameTags = tags.filter((tag) => props.isTagged(game, tag.id));
   const isOwnComment = (comment: Comment) =>
     comment.author.steamAccountId === props.currentSteamAccountId;
 

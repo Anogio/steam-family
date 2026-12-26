@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    /** Whether the same request could succeed later. */
+    readonly isTemporary = false,
   ) {
     super(message);
   }
@@ -28,25 +30,30 @@ export async function callApi<T = void>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('Could not reach the server. Check your connection and try again.');
+    throw new ApiError(
+      'Could not reach the server. Check your connection and try again.',
+      undefined,
+      true,
+    );
   }
   if (response.status === 401) {
     window.location.assign('/');
     throw new ApiError('Your session has ended. Sign in again.');
   }
   const text = await response.text();
-  if (!response.ok) throw parseError(text);
+  if (!response.ok) throw parseError(text, response.status >= 500);
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-function parseError(text: string): ApiError {
+function parseError(text: string, isTemporary: boolean): ApiError {
   try {
     const error = JSON.parse(text)?.error;
-    if (typeof error?.message === 'string') return new ApiError(error.message, error.code);
+    if (typeof error?.message === 'string')
+      return new ApiError(error.message, error.code, isTemporary);
   } catch {
     // The hosting platform can answer with plain text.
   }
-  return new ApiError('Something went wrong. Try again in a moment.');
+  return new ApiError('Something went wrong. Try again in a moment.', undefined, isTemporary);
 }
 
 export function errorMessage(cause: unknown): string {

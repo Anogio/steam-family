@@ -79,6 +79,8 @@ Integration tests create their own databases and never touch your development da
   late. Free games appear when someone first plays them, and games that were hidden on Steam appear
   when their owner shows them again.
 - Filtering by several tags shows the games that have all of them.
+- Tag changes show at once and are saved in the background. A change that cannot be saved, even after
+  a few attempts, is taken back with a message.
 - The API searches, filters, sorts and returns 100 games at a time. With "Group by tag", each group
   is a list of its own, so a game with several tags appears in several groups.
 - The site can be installed as an app on phones and computers. It still needs a connection.
