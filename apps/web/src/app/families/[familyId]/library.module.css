@@ -164,6 +164,14 @@
   gap: 1rem;
 }
 
+/* Grows with the text, where browsers can do that. */
+.commentText {
+  min-height: 9rem;
+  max-height: 45dvh;
+  resize: vertical;
+  field-sizing: content;
+}
+
 .gradeField {
   min-width: 0;
   margin: 0;

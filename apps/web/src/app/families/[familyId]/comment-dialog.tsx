@@ -6,10 +6,14 @@ import { Dialog } from '@/components/dialog';
 import { FieldError } from '@/components/field-error';
 import ui from '@/components/ui.module.css';
 import { callApi } from '@/lib/client-api';
+import { formatCount } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import styles from './library.module.css';
 
-const MAX_LENGTH = 500;
+/** Decided by the API. */
+const MAX_LENGTH = 10_000;
+/** From here on, the user is told how much room is left. */
+const NEAR_MAX_LENGTH = 9_000;
 const GRADES = Array.from({ length: 10 }, (_, index) => index + 1);
 
 interface CommentDialogProps {
@@ -59,7 +63,7 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
   }
 
   return (
-    <Dialog title={`Your comment on ${game.name}`} onClose={onClose}>
+    <Dialog title={`Your comment on ${game.name}`} wide onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate className={styles.commentForm}>
         <fieldset className={styles.gradeField} aria-describedby={`${id}-grade-error`}>
           <legend className={ui.label}>Grade out of 10</legend>
@@ -89,8 +93,8 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
           <textarea
             ref={textArea}
             id={`${id}-text`}
-            className={ui.input}
-            rows={4}
+            className={`${ui.input} ${styles.commentText}`}
+            rows={6}
             value={text}
             maxLength={MAX_LENGTH}
             required
@@ -101,7 +105,11 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
           <FieldError id={`${id}-text-error`}>
             {submitted && lacksText && 'Write a comment'}
           </FieldError>
-          <p className={ui.hint}>Everyone in the family can read it.</p>
+          <p className={ui.hint}>
+            Everyone in the family can read it.
+            {text.length >= NEAR_MAX_LENGTH &&
+              ` ${formatCount(text.length)} of ${formatCount(MAX_LENGTH)} characters used.`}
+          </p>
         </div>
         {error && (
           <p role="alert" className={ui.error}>

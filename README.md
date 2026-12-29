@@ -69,8 +69,8 @@ Integration tests create their own databases and never touch your development da
 - The search, filters and sort are kept in the address, so the back button, a reload and a shared link
   show the same games.
 - "Unplayed by me" includes games that only other members own.
-- Members can write one comment per game, with a grade from 1 to 10. Comments belong to the family,
-  and stay when their author leaves.
+- Members can write one comment per game, with a grade from 1 to 10 and up to 10,000 characters. Cards show
+  the first 500. Comments belong to the family, and stay when their author leaves.
 - "Top rated" sorts by the average of those grades, not by the Steam review score. Games without a
   grade come last.
 - The library has two views, "Games" and "New". "New" lists comments and the games that are new to the

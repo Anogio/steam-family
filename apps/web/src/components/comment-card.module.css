@@ -28,3 +28,32 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+
+.more {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+/* Scrolls on its own, so that the title and the button stay in view. */
+.fullText {
+  max-height: calc(100dvh - 15rem);
+  overflow-y: auto;
+}
+
+.close {
+  width: 100%;
+}
+
+@media (max-width: 40rem) {
+  .more {
+    min-height: 2rem;
+  }
+}

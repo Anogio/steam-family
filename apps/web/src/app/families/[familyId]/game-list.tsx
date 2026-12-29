@@ -121,6 +121,7 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
           <CommentCard
             key={comment.id}
             comment={comment}
+            gameName={game.name}
             actions={
               isOwnComment(comment) && (
                 <button

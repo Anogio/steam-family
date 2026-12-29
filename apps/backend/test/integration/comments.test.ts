@@ -72,6 +72,12 @@ test('the library can start with the games that the family grades best', async (
   expect(body.games.map((found: { appid: number }) => found.appid)).toEqual([40, 30, 20, 10, 50]);
 });
 
+test('a comment can be a long review', async () => {
+  const review = 'é😀 "\n'.repeat(1_666);
+  expect((await write(bob, 10, `${review}end`)).status).toBe(204);
+  expect((await gameComments(10))[0].text).toBe(`${review}end`);
+});
+
 test('rejects incomplete comments and unknown games', async () => {
   const url = `${path}/games/10/comment`;
   for (const body of [
@@ -80,7 +86,7 @@ test('rejects incomplete comments and unknown games', async () => {
     { grade: 9 },
     { text: '  \n', grade: 9 },
     { text: '\0', grade: 9 },
-    { text: 'x'.repeat(501), grade: 9 },
+    { text: 'x'.repeat(10_001), grade: 9 },
     { text: 'Hi', grade: '9' },
     { text: 'Hi', grade: 7.5 },
     { text: 'Hi', grade: 0 },

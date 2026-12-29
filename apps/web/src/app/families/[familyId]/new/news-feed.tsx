@@ -138,7 +138,7 @@ function NewsItemContent({ item, games, renderGames }: NewsItemContentProps) {
         {memberName(comment.author)} commented on{' '}
         {game ? game.name : <StoreLink game={item.game} />}
       </NewsHeader>
-      {game ? renderGames([game]) : <CommentCard comment={comment} />}
+      {game ? renderGames([game]) : <CommentCard comment={comment} gameName={item.game.name} />}
     </>
   );
 }

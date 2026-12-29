@@ -35,6 +35,10 @@ export function formatMonth(date: string): string {
   return monthAndYear.format(new Date(date));
 }
 
+export function formatCount(count: number): string {
+  return wholeNumber.format(count);
+}
+
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${wholeNumber.format(count)} ${count === 1 ? singular : plural}`;
+  return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
