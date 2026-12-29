@@ -20,7 +20,7 @@ beforeEach(async () => {
   await app.addMember(alice, path, BOB);
 });
 
-const write = (client: ApiClient, appid: number, text: string, grade = 9) =>
+const write = (client: ApiClient, appid: number, text: string, grade: number | null = 9) =>
   client.put(`${path}/games/${appid}/comment`, { text, grade });
 const news = async (familyPath = path) => (await alice.get(`${familyPath}/news`)).body;
 const gameComments = async (appid: number) =>
@@ -61,15 +61,31 @@ test('each member has one comment per game, which only they can change', async (
 });
 
 test('the library can start with the games that the family grades best', async () => {
-  app.steam.owns(ALICE, ...[10, 20, 30, 40, 50].map((appid) => game(appid, 100)));
+  app.steam.owns(ALICE, ...[10, 20, 30, 40, 50, 60].map((appid) => game(appid, 100)));
   await app.collect((await alice.get('/auth/me')).body.steamAccountId);
   await write(alice, 20, 'Loved it', 10);
   await write(bob, 20, 'Hated it', 3);
   await write(bob, 30, 'Good', 8);
   await write(alice, 40, 'Good', 7);
   await write(bob, 40, 'Great', 9);
+  await write(alice, 60, 'No grade', null);
+  // A comment without a grade does not count as someone who agrees.
+  await write(alice, 30, 'No grade either', null);
   const { body } = await alice.get(`${path}/library?sort=grade_desc`);
-  expect(body.games.map((found: { appid: number }) => found.appid)).toEqual([40, 30, 20, 10, 50]);
+  expect(body.games.map((found: { appid: number }) => found.appid)).toEqual([
+    40, 30, 20, 60, 10, 50,
+  ]);
+});
+
+test('a grade is optional, and can be taken back', async () => {
+  const grade = async () => (await gameComments(10))[0].grade;
+  const url = `${path}/games/10/comment`;
+  expect((await alice.put(url, { text: 'No grade' })).status).toBe(204);
+  expect(await grade()).toBeNull();
+  await write(alice, 10, 'Graded', 7);
+  expect(await grade()).toBe(7);
+  await write(alice, 10, 'Not sure anymore', null);
+  expect(await grade()).toBeNull();
 });
 
 test('a comment can be a long review', async () => {
@@ -82,7 +98,6 @@ test('rejects incomplete comments and unknown games', async () => {
   const url = `${path}/games/10/comment`;
   for (const body of [
     undefined,
-    { text: 'No grade' },
     { grade: 9 },
     { text: '  \n', grade: 9 },
     { text: '\0', grade: 9 },

@@ -27,14 +27,13 @@ interface CommentDialogProps {
 
 export function CommentDialog({ familyId, game, comment, onChange, onClose }: CommentDialogProps) {
   const [text, setText] = useState(comment?.text ?? '');
-  const [grade, setGrade] = useState(comment?.grade);
+  const [grade, setGrade] = useState(comment?.grade ?? null);
   const { pending, error, run } = useAction();
   const [submitted, setSubmitted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const firstGrade = useRef<HTMLInputElement>(null);
   const textArea = useRef<HTMLTextAreaElement>(null);
   const id = useId();
-  const lacksGrade = grade === undefined;
   const lacksText = text.trim() === '';
   const path = `/families/${familyId}/games/${game.appid}/comment`;
 
@@ -42,10 +41,14 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
     form.current?.closest('dialog')?.close();
   }
 
+  function clearGrade() {
+    setGrade(null);
+    firstGrade.current?.focus();
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     setSubmitted(true);
-    if (lacksGrade) return firstGrade.current?.focus();
     if (lacksText) return textArea.current?.focus();
     void run(async () => {
       await callApi('PUT', path, { text, grade });
@@ -65,8 +68,11 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
   return (
     <Dialog title={`Your comment on ${game.name}`} wide onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate className={styles.commentForm}>
-        <fieldset className={styles.gradeField} aria-describedby={`${id}-grade-error`}>
-          <legend className={ui.label}>Grade out of 10</legend>
+        <fieldset className={styles.gradeField}>
+          <legend>
+            <span className={ui.label}>Grade out of 10</span>{' '}
+            <span className={ui.hint}>(optional)</span>
+          </legend>
           <div className={styles.grades}>
             {GRADES.map((choice) => (
               <label key={choice} className={styles.grade}>
@@ -74,7 +80,6 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
                   ref={choice === GRADES[0] ? firstGrade : undefined}
                   type="radio"
                   name="grade"
-                  required
                   checked={grade === choice}
                   onChange={() => setGrade(choice)}
                 />
@@ -82,9 +87,16 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
               </label>
             ))}
           </div>
-          <FieldError id={`${id}-grade-error`}>
-            {submitted && lacksGrade && 'Choose a grade'}
-          </FieldError>
+          {grade !== null && (
+            <button
+              type="button"
+              className={`${styles.clear} ${styles.clearGrade}`}
+              aria-label="Remove grade"
+              onClick={clearGrade}
+            >
+              Remove
+            </button>
+          )}
         </fieldset>
         <div className={ui.field}>
           <label htmlFor={`${id}-text`} className={ui.label}>

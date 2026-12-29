@@ -21,12 +21,13 @@ export function CommentCard({ comment, gameName, actions }: CommentCardProps) {
   const [expanded, setExpanded] = useState(false);
   const author = memberName(comment.author);
   const isLong = comment.text.length > EXCERPT_LENGTH;
+  const grade = comment.grade !== null && <span className={styles.grade}>{comment.grade}/10</span>;
   return (
     <article className={styles.comment}>
       <header className={styles.header}>
         <Avatar url={comment.author.avatarUrl} name={author} size={24} />
         <span className={styles.author}>{author}</span>
-        <span className={styles.grade}>{comment.grade}/10</span>
+        {grade}
         <time dateTime={comment.createdAt} className={ui.hint}>
           {formatDate(comment.createdAt)}
         </time>
@@ -46,7 +47,7 @@ export function CommentCard({ comment, gameName, actions }: CommentCardProps) {
       {expanded && (
         <Dialog title={`${author} on ${gameName}`} wide onClose={() => setExpanded(false)}>
           <p>
-            <span className={styles.grade}>{comment.grade}/10</span>{' '}
+            {grade}{' '}
             <time dateTime={comment.createdAt} className={ui.hint}>
               {formatDate(comment.createdAt)}
             </time>

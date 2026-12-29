@@ -173,6 +173,7 @@
 }
 
 .gradeField {
+  position: relative;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -180,11 +181,15 @@
 }
 
 .gradeField legend {
+  padding: 0;
   margin-bottom: 0.4rem;
 }
 
-.gradeField p {
-  margin-top: 0.35rem;
+/* Next to the legend, which the browser keeps above the box of the fieldset. */
+.clearGrade {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.15rem);
 }
 
 .grades {

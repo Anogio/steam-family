@@ -11,7 +11,7 @@ export interface CommentKey {
 
 export interface CommentContent {
   text: string;
-  grade: number;
+  grade: number | null;
 }
 
 @Injectable()

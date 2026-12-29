@@ -28,7 +28,7 @@ const commentSchema = z.object(
         .min(1, 'Write a comment')
         .max(10_000, 'Comments must be 10,000 characters or fewer'),
     ),
-    grade: z.int(GRADE_ERROR).min(1, GRADE_ERROR).max(10, GRADE_ERROR),
+    grade: z.int(GRADE_ERROR).min(1, GRADE_ERROR).max(10, GRADE_ERROR).nullable().default(null),
   },
   { error: 'Write a comment' },
 );

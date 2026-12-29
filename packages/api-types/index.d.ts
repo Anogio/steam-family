@@ -97,8 +97,8 @@ export interface Comment {
   /** Possibly someone who has left the family since. */
   author: AccountSummary;
   text: string;
-  /** From 1 to 10. */
-  grade: number;
+  /** From 1 to 10, or `null` when the author gave none. */
+  grade: number | null;
   createdAt: string;
 }
 

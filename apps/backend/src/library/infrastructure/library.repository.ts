@@ -36,10 +36,12 @@ const BY_NAME = sql`name COLLATE "natural_order", appid`;
 const ORDER_BY: Record<SortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
-  // Among equal averages, the one that more members agree on comes first.
+  // Among equal averages, the one that more members agree on comes first. Comments without a grade
+  // still put a game before those that nobody wrote about.
   grade_desc: sql`
     (SELECT avg((comment ->> 'grade')::int) FROM json_array_elements(comments) AS comment)
       DESC NULLS LAST,
+    (SELECT count(comment ->> 'grade') FROM json_array_elements(comments) AS comment) DESC,
     json_array_length(comments) DESC,
     ${BY_NAME}`,
   added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,

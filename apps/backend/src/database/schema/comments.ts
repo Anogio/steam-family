@@ -19,8 +19,8 @@ export const gameComments = pgTable(
       .notNull()
       .references(() => steamAccounts.id),
     text: text().notNull(),
-    /** Out of ten. */
-    grade: integer().notNull(),
+    /** Out of ten. Optional. */
+    grade: integer(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
