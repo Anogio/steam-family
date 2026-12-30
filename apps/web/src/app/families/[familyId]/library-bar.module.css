@@ -62,5 +62,7 @@ html:has(.bar) {
 
   .switch a {
     flex: 1;
+    min-width: 0;
+    padding-inline: 0.5rem;
   }
 }

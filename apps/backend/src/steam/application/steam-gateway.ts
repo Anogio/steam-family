@@ -1,4 +1,4 @@
-import type { GameReviews, SteamProfile } from '@steam-family/api-types';
+import type { GameReviews, Price, SteamProfile } from '@steam-family/api-types';
 
 export interface SteamGame {
   appid: number;
@@ -23,6 +23,20 @@ export interface StoreDetails {
   /** What a buyer gets, if the store sells the game. */
   packageId: number | null;
 }
+
+/** What the store shows to someone who considers buying a game. */
+export interface StoreOffer extends StoreDetails {
+  name: string;
+  isDlc: boolean;
+  isFree: boolean;
+  /** When the game should come out, or `null` if it is out. */
+  comingSoon: string | null;
+  price: Price | null;
+  reviews: GameReviews | null;
+}
+
+/** `unavailable` means the account hides its wishlist. */
+export type WishlistResult = { kind: 'available'; appids: number[] } | { kind: 'unavailable' };
 
 /** `unavailable` means Steam answered but withheld the library, which is never an empty library. */
 export type LibraryResult =
@@ -49,8 +63,11 @@ export abstract class SteamGateway {
   /** Returns the SteamID64 of the account that uses this custom URL name. */
   abstract resolveCustomUrl(name: string): Promise<string | undefined>;
   abstract getLibrary(steamId64: string): Promise<LibraryResult>;
+  abstract getWishlist(steamId64: string): Promise<WishlistResult>;
   /** At most 100 games at once. Those that left the store are absent from the result. */
   abstract getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]>;
+  /** At most 100 games at once. Those that left the store are absent from the result. */
+  abstract getStoreOffers(appids: number[]): Promise<StoreOffer[]>;
   /** At most 100 games at once. Games without reviews are absent from the result. */
   abstract getReviews(appids: number[]): Promise<GameReviews[]>;
 }

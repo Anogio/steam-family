@@ -74,11 +74,18 @@ Integration tests create their own databases and never touch your development da
   leaves.
 - "Top rated" sorts by the average of those grades, not by the Steam review score. Games with only
   ungraded comments come next, and games without comments last.
-- The library has two views, "Games" and "New". "New" lists comments and the games that are new to the
+- The library has three views, "Games", "New" and "Wishlist". "New" lists comments and the games that are new to the
   family, newest first, with the same cards as "Games". It can show only one of the two. A game is new
   when every member who owns or owned it got it after joining. Dates are those of the collection that
   found the game, up to a day late. Free games appear when someone first plays them, and games that
   were hidden on Steam appear when their owner shows them again.
+- "Wishlist" merges the Steam wishlists of the members, without the games that are in the library. The
+  biggest discounts come first, and unreleased games last. Demos, tools and hardware are left out.
+  Prices are those of the French store.
+- Wishlists and prices are not stored. They come from Steam when someone opens the page, and the API
+  remembers them for 10 minutes.
+- Wishlisted games can have tags and comments, but no grade. Both stay when someone buys the game. The
+  number of games next to a tag only counts the library.
 - Filtering by several tags shows the games that have all of them.
 - Tag changes show at once and are saved in the background. A change that cannot be saved, even after
   a few attempts, is taken back with a message.
@@ -107,6 +114,10 @@ Integration tests create their own databases and never touch your development da
 - **The API key sees more than the public does:** its owner's library, even a private one, and the
   "friends only" libraries of its owner's friends. With another account's key, some of these become
   unavailable. Friend lists get no such exception.
+- **Private wishlists** come back as an empty object, like empty ones. Only the `x-eresult` header
+  tells them apart, with the code 15.
+- **Prices.** What the store calls the best purchase option can be a bundle with other games. The
+  site shows the price of the game alone, unless it is only sold in a bundle.
 - **Reviews** come from the store's API, which is public but undocumented. They are not stored. If
   Steam does not answer, games show without them.
 - **Covers, release dates, and whether something is a game,** come from the same API. They are saved, and refreshed

@@ -1,8 +1,8 @@
-import type { Game, Tag } from '@steam-family/api-types';
+import type { FamilyGame, Tag } from '@steam-family/api-types';
 
 /** Whether a game has a tag, as decided by the user on this page. */
 export interface TagChoice {
-  game: Game;
+  game: FamilyGame;
   tag: Tag;
   /** What the user asked for. */
   wanted: boolean;
@@ -41,7 +41,7 @@ export class TagChoices {
 
   readonly getAll = () => this.choices;
 
-  choose(game: Game, tag: Tag, wanted: boolean): void {
+  choose(game: FamilyGame, tag: Tag, wanted: boolean): void {
     const key = choiceKey(game, tag.id);
     const isSaving = this.choices.get(key)?.status === 'saving';
     const previous = isTagged(this.choices, game, tag.id);
@@ -101,7 +101,7 @@ export class TagChoices {
 
 export function findChoice(
   choices: ReadonlyMap<string, TagChoice>,
-  game: Game,
+  game: FamilyGame,
   tagId: string,
 ): TagChoice | undefined {
   return choices.get(choiceKey(game, tagId));
@@ -109,12 +109,12 @@ export function findChoice(
 
 export function isTagged(
   choices: ReadonlyMap<string, TagChoice>,
-  game: Game,
+  game: FamilyGame,
   tagId: string,
 ): boolean {
   return findChoice(choices, game, tagId)?.assigned ?? game.tagIds.includes(tagId);
 }
 
-function choiceKey(game: Game, tagId: string): string {
+function choiceKey(game: FamilyGame, tagId: string): string {
   return `${game.appid}/${tagId}`;
 }

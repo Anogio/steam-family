@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { GamePage, Member, SortOrder } from '@steam-family/api-types';
 import { type SQL, sql } from 'drizzle-orm';
-import { COMMENT_JSON, COMMENTS_WITH_AUTHOR } from '../../comments/comment-json.ts';
 import { DATABASE, type Database } from '../../database/database.provider.ts';
 import { isoTimestamp } from '../../database/sql.ts';
 import { familyAdditions } from './family-additions.ts';
+import { familyAnnotations, gameAnnotations } from './family-annotations.ts';
 import { familyGames } from './family-games.ts';
 
 /** A member as stored, before anything is derived from it. */
@@ -88,19 +88,7 @@ export class LibraryRepository {
   ): Promise<GamePage> {
     const { rows } = await this.db.execute<GamePage & Record<string, unknown>>(sql`
       WITH additions AS (${familyAdditions(familyId)}),
-      tags_by_game AS (
-        SELECT tg.appid, array_agg(t.id ORDER BY lower(t.name)) AS tag_ids
-        FROM family_tags t
-        JOIN family_tag_games tg ON tg.family_tag_id = t.id
-        WHERE t.family_id = ${familyId}
-        GROUP BY tg.appid
-      ),
-      comments_by_game AS (
-        SELECT c.appid, json_agg(${COMMENT_JSON} ORDER BY c.created_at DESC, c.id) AS comments
-        FROM ${COMMENTS_WITH_AUTHOR}
-        WHERE c.family_id = ${familyId}
-        GROUP BY c.appid
-      ),
+      ${familyAnnotations(familyId)},
       library AS (
         SELECT
           g.appid,
@@ -119,8 +107,7 @@ export class LibraryRepository {
             )
             ORDER BY ag.playtime_forever DESC, ag.steam_account_id
           ) AS playtimes,
-          coalesce((SELECT tag_ids FROM tags_by_game WHERE appid = g.appid), '{}') AS "tagIds",
-          coalesce((SELECT comments FROM comments_by_game WHERE appid = g.appid), '[]') AS comments,
+          ${gameAnnotations(sql`g.appid`)},
           (SELECT ${isoTimestamp(sql`added_at`)} FROM additions WHERE appid = g.appid)
             AS "addedAt",
           array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by

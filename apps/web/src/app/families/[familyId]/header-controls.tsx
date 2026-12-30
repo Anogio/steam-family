@@ -42,7 +42,11 @@ export function FamilyNav({ familyId }: { familyId: string }) {
   const pathname = usePathname();
   const base = `/families/${familyId}`;
   const links = [
-    { href: base, label: 'Library', isCurrent: [base, `${base}/new`].includes(pathname) },
+    {
+      href: base,
+      label: 'Library',
+      isCurrent: [base, `${base}/new`, `${base}/wishlist`].includes(pathname),
+    },
     { href: `${base}/members`, label: 'Members', isCurrent: pathname === `${base}/members` },
     { href: `${base}/tags`, label: 'Tags', isCurrent: pathname === `${base}/tags` },
   ];

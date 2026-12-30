@@ -4,7 +4,8 @@ import ui from '@/components/ui.module.css';
 import { pluralize } from '@/lib/format';
 import { useGameReviews } from '@/lib/use-game-reviews';
 import type { useGames } from '@/lib/use-games';
-import { type GameCardContext, GameList } from './game-list';
+import type { GameCardContext } from './game-card';
+import { GameList } from './game-list';
 import styles from './library.module.css';
 
 interface GameResultsProps {

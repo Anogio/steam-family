@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { GameSummary } from '@steam-family/api-types';
 import { asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { DATABASE, type Database, type Transaction } from '../database/database.provider.ts';
 import { games } from '../database/schema/index.ts';
@@ -23,6 +24,15 @@ export class GamesRepository {
       .from(games)
       .where(eq(games.appid, appid));
     return rows.length > 0;
+  }
+
+  /** The daily collection completes it. */
+  async add({
+    appid,
+    name,
+    coverUrl,
+  }: Pick<GameSummary, 'appid' | 'name' | 'coverUrl'>): Promise<void> {
+    await this.db.insert(games).values({ appid, name, coverUrl }).onConflictDoNothing();
   }
 
   async listWithStaleStoreDetails(staleBefore: Date): Promise<number[]> {

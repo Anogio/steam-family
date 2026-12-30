@@ -1,6 +1,6 @@
 'use client';
 
-import type { Comment, Game } from '@steam-family/api-types';
+import type { Comment, FamilyGame } from '@steam-family/api-types';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { FieldError } from '@/components/field-error';
@@ -18,14 +18,22 @@ const GRADES = Array.from({ length: 10 }, (_, index) => index + 1);
 
 interface CommentDialogProps {
   familyId: string;
-  game: Game;
+  game: FamilyGame;
+  canGrade: boolean;
   /** The user's own comment, if they wrote one already. */
   comment: Comment | undefined;
   onChange: () => void;
   onClose: () => void;
 }
 
-export function CommentDialog({ familyId, game, comment, onChange, onClose }: CommentDialogProps) {
+export function CommentDialog({
+  familyId,
+  game,
+  canGrade,
+  comment,
+  onChange,
+  onClose,
+}: CommentDialogProps) {
   const [text, setText] = useState(comment?.text ?? '');
   const [grade, setGrade] = useState(comment?.grade ?? null);
   const { pending, error, run } = useAction();
@@ -68,36 +76,38 @@ export function CommentDialog({ familyId, game, comment, onChange, onClose }: Co
   return (
     <Dialog title={`Your comment on ${game.name}`} wide onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate className={styles.commentForm}>
-        <fieldset className={styles.gradeField}>
-          <legend>
-            <span className={ui.label}>Grade out of 10</span>{' '}
-            <span className={ui.hint}>(optional)</span>
-          </legend>
-          <div className={styles.grades}>
-            {GRADES.map((choice) => (
-              <label key={choice} className={styles.grade}>
-                <input
-                  ref={choice === GRADES[0] ? firstGrade : undefined}
-                  type="radio"
-                  name="grade"
-                  checked={grade === choice}
-                  onChange={() => setGrade(choice)}
-                />
-                {choice}
-              </label>
-            ))}
-          </div>
-          {grade !== null && (
-            <button
-              type="button"
-              className={`${styles.clear} ${styles.clearGrade}`}
-              aria-label="Remove grade"
-              onClick={clearGrade}
-            >
-              Remove
-            </button>
-          )}
-        </fieldset>
+        {canGrade && (
+          <fieldset className={styles.gradeField}>
+            <legend>
+              <span className={ui.label}>Grade out of 10</span>{' '}
+              <span className={ui.hint}>(optional)</span>
+            </legend>
+            <div className={styles.grades}>
+              {GRADES.map((choice) => (
+                <label key={choice} className={styles.grade}>
+                  <input
+                    ref={choice === GRADES[0] ? firstGrade : undefined}
+                    type="radio"
+                    name="grade"
+                    checked={grade === choice}
+                    onChange={() => setGrade(choice)}
+                  />
+                  {choice}
+                </label>
+              ))}
+            </div>
+            {grade !== null && (
+              <button
+                type="button"
+                className={`${styles.clear} ${styles.clearGrade}`}
+                aria-label="Remove grade"
+                onClick={clearGrade}
+              >
+                Remove
+              </button>
+            )}
+          </fieldset>
+        )}
         <div className={ui.field}>
           <label htmlFor={`${id}-text`} className={ui.label}>
             Comment

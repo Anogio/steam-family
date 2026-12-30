@@ -13,6 +13,7 @@ import { RunDailyCollection } from '../../src/library/application/run-daily-coll
 import { CollectionModule } from '../../src/library/collection.module.ts';
 import { SteamContentGateway } from '../../src/steam/application/steam-content-gateway.ts';
 import { SteamGateway } from '../../src/steam/application/steam-gateway.ts';
+import { SteamWishes } from '../../src/wishlist/steam-wishes.ts';
 import { asAdmin, databaseUrl } from './databases.ts';
 import { FakeSteam } from './fake-steam.ts';
 
@@ -138,6 +139,7 @@ export class TestApp {
 
   async reset(): Promise<void> {
     this.steam.reset();
+    this.nest.get(SteamWishes, { strict: false }).clear();
     await this.query(
       'TRUNCATE steam_accounts, games, families, family_tags, users, sessions CASCADE',
     );

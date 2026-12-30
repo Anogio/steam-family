@@ -1,9 +1,9 @@
-import type { Game, Member, Tag } from '@steam-family/api-types';
+import type { FamilyGame, Member, Tag } from '@steam-family/api-types';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ApiError, callApi } from '@/lib/client-api';
 import { findChoice, isTagged, TagChoices } from '@/lib/tag-choices';
 import { CommentDialog } from './comment-dialog';
-import type { GameCardContext } from './game-list';
+import type { GameCardContext } from './game-card';
 import { TagDialog } from './tag-dialog';
 import { UnsavedTags } from './unsaved-tags';
 
@@ -16,15 +16,24 @@ interface GameCardsOptions {
   currentSteamAccountId: string;
   members: Member[];
   initialTags: Tag[];
+  /** Whether the games can be graded, which makes no sense before playing them. */
+  canGrade?: boolean;
   /** Called after the tags or comments of a game changed, to load them again. */
   onChange: () => void;
 }
 
 /** What a view needs to show game cards, and to edit the tags and comments on them. */
 export function useGameCards(options: GameCardsOptions) {
-  const { familyId, currentSteamAccountId, members, initialTags, onChange } = options;
+  const {
+    familyId,
+    currentSteamAccountId,
+    members,
+    initialTags,
+    canGrade = true,
+    onChange,
+  } = options;
   const [tags, setTags] = useState(initialTags);
-  const [taggedGame, setTaggedGame] = useState<Game | null>(null);
+  const [taggedGame, setTaggedGame] = useState<FamilyGame | null>(null);
   const tagsPath = `/families/${familyId}/tags`;
   const [tagChoices] = useState(
     () =>
@@ -48,7 +57,7 @@ export function useGameCards(options: GameCardsOptions) {
   const choices = useSyncExternalStore(tagChoices.subscribe, tagChoices.getAll, tagChoices.getAll);
   const isSaving = [...choices.values()].some((choice) => choice.status === 'saving');
   const [needsReload, setNeedsReload] = useState(false);
-  const [commentedGame, setCommentedGame] = useState<Game | null>(null);
+  const [commentedGame, setCommentedGame] = useState<FamilyGame | null>(null);
   const colors = useMemo(
     () =>
       new Map(
@@ -70,12 +79,12 @@ export function useGameCards(options: GameCardsOptions) {
     );
   }, [needsReload, taggedGame, isSaving, onChange, tagsPath]);
 
-  function choose(game: Game, tag: Tag, wanted: boolean) {
+  function choose(game: FamilyGame, tag: Tag, wanted: boolean) {
     tagChoices.choose(game, tag, wanted);
     setNeedsReload(true);
   }
 
-  async function createTag(game: Game, name: string) {
+  async function createTag(game: FamilyGame, name: string) {
     const tag = await callApi<Tag>('POST', tagsPath, { name });
     setTags((current) => [...current, tag].toSorted((a, b) => a.name.localeCompare(b.name)));
     choose(game, tag, true);
@@ -109,6 +118,7 @@ export function useGameCards(options: GameCardsOptions) {
         <CommentDialog
           familyId={familyId}
           game={commentedGame}
+          canGrade={canGrade}
           comment={commentedGame.comments.find(
             (comment) => comment.author.steamAccountId === currentSteamAccountId,
           )}

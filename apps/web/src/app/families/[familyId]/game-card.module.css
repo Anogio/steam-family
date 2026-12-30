@@ -37,7 +37,7 @@
   content: "";
 }
 
-.total {
+.highlight {
   font-size: 1.1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -83,14 +83,14 @@
   background: var(--member);
 }
 
-.memberPlaytimes {
+.members {
   display: flex;
   flex-wrap: wrap;
   gap: 0.1rem 1rem;
   font-size: 0.9rem;
 }
 
-.memberPlaytimes li::before {
+.members li::before {
   display: inline-block;
   width: 9px;
   height: 9px;
@@ -106,6 +106,27 @@
 
 .soft {
   color: var(--ink-soft);
+}
+
+/* The discount on the left and both prices on the right, like in the Steam store. */
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.5rem;
+}
+
+.discount {
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.original {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 400;
 }
 
 .tags {
@@ -157,6 +178,16 @@
   }
 
   .name {
+    font-size: 1rem;
+  }
+
+  /* Next to the cover, there is no room for a price beside the name. */
+  .highlight:has(.price) {
+    grid-column: 1 / -1;
+  }
+
+  .price {
+    column-gap: 0.35rem;
     font-size: 1rem;
   }
 

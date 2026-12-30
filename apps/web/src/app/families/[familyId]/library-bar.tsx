@@ -4,12 +4,12 @@ import styles from './library-bar.module.css';
 
 interface LibraryBarProps {
   familyId: string;
-  current: 'games' | 'new';
+  current: 'games' | 'new' | 'wishlist';
   /** Stays in reach next to the switch on large screens. */
   children?: ReactNode;
 }
 
-/** Switches between the two views of the library, however far the page is scrolled. */
+/** Switches between the views of the library, however far the page is scrolled. */
 export function LibraryBar({ familyId, current, children }: LibraryBarProps) {
   const base = `/families/${familyId}`;
   return (
@@ -21,6 +21,12 @@ export function LibraryBar({ familyId, current, children }: LibraryBarProps) {
           </Link>
           <Link href={`${base}/new`} aria-current={current === 'new' ? 'page' : undefined}>
             New
+          </Link>
+          <Link
+            href={`${base}/wishlist`}
+            aria-current={current === 'wishlist' ? 'page' : undefined}
+          >
+            Wishlist
           </Link>
         </div>
       </nav>

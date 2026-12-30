@@ -10,6 +10,7 @@ import { ErrorFilter } from './shared/error.filter.ts';
 import { HealthController } from './shared/health.controller.ts';
 import { SteamDirectoryModule } from './steam/steam-directory.module.ts';
 import { TagsModule } from './tags/tags.module.ts';
+import { WishlistModule } from './wishlist/wishlist.module.ts';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { TagsModule } from './tags/tags.module.ts';
     CommentsModule,
     SteamDirectoryModule,
     TagsModule,
+    WishlistModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],

@@ -1,6 +1,6 @@
 'use client';
 
-import type { Game, Tag } from '@steam-family/api-types';
+import type { FamilyGame, Tag } from '@steam-family/api-types';
 import { Dialog } from '@/components/dialog';
 import { NameForm } from '@/components/name-form';
 import ui from '@/components/ui.module.css';
@@ -15,7 +15,7 @@ interface TagOption {
 }
 
 interface TagDialogProps {
-  game: Game;
+  game: FamilyGame;
   options: TagOption[];
   /** Saves in the background. */
   onChoose: (tag: Tag, wanted: boolean) => void;

@@ -8,7 +8,7 @@ import {
   canFilterUnplayed,
   gamesPath,
   isOwnershipUnknown,
-  memberName,
+  listMemberNames,
   toGameQuery,
 } from '@/lib/library';
 import { type FirstPage, useGames } from '@/lib/use-games';
@@ -120,8 +120,8 @@ export function LibraryView({
 
         {unknownMembers.length > 0 && gameCount > 0 && (
           <p className={styles.notice}>
-            Games owned only by {listNames(unknownMembers)} are missing here, because we could not
-            read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
+            Games owned only by {listMemberNames(unknownMembers)} are missing here, because we could
+            not read {unknownMembers.length === 1 ? 'that library' : 'those libraries'}.{' '}
             <Link href={`/families/${familyId}/members`}>See members</Link>
           </p>
         )}
@@ -174,8 +174,4 @@ export function LibraryView({
       </div>
     </>
   );
-}
-
-function listNames(members: Member[]): string {
-  return new Intl.ListFormat('en', { type: 'disjunction' }).format(members.map(memberName));
 }

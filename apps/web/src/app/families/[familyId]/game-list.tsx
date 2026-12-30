@@ -1,49 +1,36 @@
-import type { Comment, Game, GameReviews, Member, Tag } from '@steam-family/api-types';
-import type { CSSProperties } from 'react';
-import { CommentCard } from '@/components/comment-card';
-import { GameCover } from '@/components/game-cover';
-import { StoreLink } from '@/components/store-link';
+import type { Game, GameReviews } from '@steam-family/api-types';
 import ui from '@/components/ui.module.css';
-import { formatDate, formatMonth, formatPlaytime, formatSize, pluralize } from '@/lib/format';
+import { formatDate, formatPlaytime, formatSize } from '@/lib/format';
 import { memberName, sharesPlaytime } from '@/lib/library';
-import styles from './game-list.module.css';
-
-/** What every list of the library needs to show its games. */
-export interface GameCardContext {
-  tags: Tag[];
-  members: Member[];
-  colors: Map<string, string>;
-  currentSteamAccountId: string;
-  isTagged: (game: Game, tagId: string) => boolean;
-  onEditTags: (game: Game) => void;
-  onEditComment: (game: Game) => void;
-}
+import { GameCard, type GameCardContext } from './game-card';
+import styles from './game-card.module.css';
+import { MemberList, memberColor } from './member-list';
 
 type GameListProps = GameCardContext & {
   games: Game[];
   reviews: ReadonlyMap<number, GameReviews>;
 };
 
+/** Games of the library, with who played them. */
 export function GameList({ games, reviews, ...context }: GameListProps) {
   return (
     <ul className={styles.games}>
       {games.map((game) => (
-        <GameCard key={game.appid} game={game} reviews={reviews.get(game.appid)} {...context} />
+        <LibraryCard key={game.appid} game={game} reviews={reviews.get(game.appid)} {...context} />
       ))}
     </ul>
   );
 }
 
-type GameCardProps = GameCardContext & { game: Game; reviews: GameReviews | undefined };
+type LibraryCardProps = GameCardContext & { game: Game; reviews: GameReviews | undefined };
 
-function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardProps) {
-  const playtimes = game.playtimes.flatMap((playtime) => {
-    const member = members.find(
-      (candidate) => candidate.steamAccountId === playtime.steamAccountId,
-    );
+function LibraryCard({ game, reviews, ...context }: LibraryCardProps) {
+  const playtimes = game.playtimes.flatMap(({ steamAccountId, ...playtime }) => {
+    const member = context.members.find((candidate) => candidate.steamAccountId === steamAccountId);
     if (!member) return [];
-    const style = { '--member': colors.get(playtime.steamAccountId) } as CSSProperties;
-    return [{ ...playtime, style, name: memberName(member), known: sharesPlaytime(member) }];
+    const color = context.colors.get(steamAccountId);
+    const known = sharesPlaytime(member);
+    return [{ ...playtime, steamAccountId, color, name: memberName(member), known }];
   });
   const recentPlaytimes = playtimes
     .flatMap(({ playtime2weeks, ...playtime }) =>
@@ -51,117 +38,49 @@ function GameCard({ game, reviews, tags, members, colors, ...props }: GameCardPr
     )
     .toSorted((a, b) => b.playtime2weeks - a.playtime2weeks);
   const isPlaytimeKnown = playtimes.some((playtime) => playtime.known);
-  const gameTags = tags.filter((tag) => props.isTagged(game, tag.id));
-  const isOwnComment = (comment: Comment) =>
-    comment.author.steamAccountId === props.currentSteamAccountId;
 
   return (
-    <li className={styles.game}>
-      <GameCover game={game} />
-      <div className={styles.heading}>
-        <h3 className={styles.name}>
-          <StoreLink game={game} />
-        </h3>
-        <p className={styles.total}>
-          {isPlaytimeKnown ? formatPlaytime(game.playtimeForever) : 'Unknown'}
-        </p>
-        <p className={styles.reviews}>
-          {reviews && (
-            <span title={pluralize(reviews.reviewCount, 'Steam review')}>
-              {reviews.label} · {reviews.percentPositive}%
-            </span>
-          )}
-        </p>
-        <p className={styles.facts}>
-          {game.releaseDate && (
-            <span title={`Released ${formatDate(game.releaseDate)}`}>
-              {formatMonth(game.releaseDate)}
-            </span>
-          )}
-          {game.installedSize !== null && (
-            <span title="Installed size on Windows">{formatSize(game.installedSize)}</span>
-          )}
-        </p>
-      </div>
-      <div className={styles.body}>
-        <div className={styles.bar} aria-hidden="true">
-          {playtimes
-            .filter((playtime) => playtime.playtimeForever > 0)
-            .map((playtime) => (
-              <span
-                key={playtime.steamAccountId}
-                style={{ ...playtime.style, flexGrow: playtime.playtimeForever }}
-              />
-            ))}
-        </div>
-        <ul className={styles.memberPlaytimes} aria-label="Playtime by member">
-          {playtimes.map(({ steamAccountId, style, name, known, playtimeForever }) => (
-            <li key={steamAccountId} style={style}>
-              {name}{' '}
-              <span className={styles.soft}>
-                {known ? formatPlaytime(playtimeForever) : 'not shared'}
-              </span>
-            </li>
+    <GameCard
+      game={game}
+      reviews={reviews}
+      highlight={isPlaytimeKnown ? formatPlaytime(game.playtimeForever) : 'Unknown'}
+      facts={
+        game.installedSize !== null && (
+          <span title="Installed size on Windows">{formatSize(game.installedSize)}</span>
+        )
+      }
+      {...context}
+    >
+      <div className={styles.bar} aria-hidden="true">
+        {playtimes
+          .filter((playtime) => playtime.playtimeForever > 0)
+          .map(({ steamAccountId, color, playtimeForever }) => (
+            <span
+              key={steamAccountId}
+              style={{ ...memberColor(color), flexGrow: playtimeForever }}
+            />
           ))}
-        </ul>
-        {game.playtime2weeks !== null && game.playtime2weeks > 0 && (
-          <div className={styles.recent}>
-            <p className={styles.soft}>{formatPlaytime(game.playtime2weeks)} in 2 weeks</p>
-            <ul className={styles.memberPlaytimes} aria-label="Playtime in 2 weeks by member">
-              {recentPlaytimes.map(({ steamAccountId, style, name, playtime2weeks }) => (
-                <li key={steamAccountId} style={style}>
-                  {name} <span className={styles.soft}>{formatPlaytime(playtime2weeks)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {game.addedAt && <p className={ui.hint}>Added {formatDate(game.addedAt)}</p>}
-        {game.comments.map((comment) => (
-          <CommentCard
-            key={comment.id}
-            comment={comment}
-            gameName={game.name}
-            actions={
-              isOwnComment(comment) && (
-                <button
-                  type="button"
-                  className={styles.edit}
-                  aria-label={`Edit your comment on ${game.name}`}
-                  onClick={() => props.onEditComment(game)}
-                >
-                  Edit
-                </button>
-              )
-            }
+      </div>
+      <MemberList
+        label="Playtime by member"
+        members={playtimes.map(({ known, playtimeForever, ...member }) => ({
+          ...member,
+          detail: known ? formatPlaytime(playtimeForever) : 'not shared',
+        }))}
+      />
+      {game.playtime2weeks !== null && game.playtime2weeks > 0 && (
+        <div className={styles.recent}>
+          <p className={styles.soft}>{formatPlaytime(game.playtime2weeks)} in 2 weeks</p>
+          <MemberList
+            label="Playtime in 2 weeks by member"
+            members={recentPlaytimes.map(({ playtime2weeks, ...member }) => ({
+              ...member,
+              detail: formatPlaytime(playtime2weeks),
+            }))}
           />
-        ))}
-        <div className={styles.tags}>
-          {gameTags.map((tag) => (
-            <span key={tag.id} className={styles.tag}>
-              {tag.name}
-            </span>
-          ))}
-          <button
-            type="button"
-            className={styles.edit}
-            aria-label={`Edit tags of ${game.name}`}
-            onClick={() => props.onEditTags(game)}
-          >
-            {gameTags.length > 0 ? 'Edit tags' : 'Add tag'}
-          </button>
-          {!game.comments.some(isOwnComment) && (
-            <button
-              type="button"
-              className={styles.edit}
-              aria-label={`Add a comment to ${game.name}`}
-              onClick={() => props.onEditComment(game)}
-            >
-              Add comment
-            </button>
-          )}
         </div>
-      </div>
-    </li>
+      )}
+      {game.addedAt && <p className={ui.hint}>Added {formatDate(game.addedAt)}</p>}
+    </GameCard>
   );
 }

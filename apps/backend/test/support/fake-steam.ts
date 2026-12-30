@@ -10,6 +10,8 @@ import {
   type SteamGame,
   SteamGateway,
   type StoreDetails,
+  type StoreOffer,
+  type WishlistResult,
 } from '../../src/steam/application/steam-gateway.ts';
 
 type Library = LibraryResult | 'failing';
@@ -21,6 +23,23 @@ export function game(appid: number, playtimeForever: number, playtime2weeks?: nu
     iconUrl: null,
     playtimeForever,
     playtime2weeks: playtime2weeks ?? null,
+  };
+}
+
+export function offer(appid: number, changes: Partial<StoreOffer> = {}): StoreOffer {
+  return {
+    appid,
+    name: `Game ${appid}`,
+    coverUrl: null,
+    isGame: true,
+    isDlc: false,
+    isFree: false,
+    releaseDate: '2020-01-02',
+    comingSoon: null,
+    packageId: null,
+    price: { current: '10,00€', discount: null, isBundle: false },
+    reviews: null,
+    ...changes,
   };
 }
 
@@ -36,6 +55,11 @@ export class FakeSteam extends SteamGateway {
   reviews: Map<number, GameReviews> | null = new Map();
   /** Store details by AppID, or `null` while the store fails. */
   storeDetails: Map<number, StoreDetails> | null = new Map();
+  private readonly wishlists = new Map<string, WishlistResult>();
+  /** Offers by AppID, or `null` while the store fails. */
+  offers: Map<number, StoreOffer> | null = new Map();
+  /** The games of every request for offers, in order. */
+  readonly requestedOffers: number[][] = [];
   /** Bytes by AppID, or `null` while Steam fails. */
   installedSizes: Map<number, number> | null = new Map();
   /** Every game whose size was requested, in order. */
@@ -61,6 +85,9 @@ export class FakeSteam extends SteamGateway {
     this.profilesFail = false;
     this.reviews = new Map();
     this.storeDetails = new Map();
+    this.wishlists.clear();
+    this.offers = new Map();
+    this.requestedOffers.length = 0;
     this.installedSizes = new Map();
     this.requestedSizes.length = 0;
     this.requestedLibraries.length = 0;
@@ -113,6 +140,28 @@ export class FakeSteam extends SteamGateway {
   async getStoreDetails(appids: number[]): Promise<StoreDetails[]> {
     if (!this.storeDetails) throw new SteamApiError('Steam could not be reached');
     return appids.flatMap((appid) => this.storeDetails?.get(appid) ?? []);
+  }
+
+  wishesFor(steamId64: string, ...appids: number[]): void {
+    this.wishlists.set(steamId64, { kind: 'available', appids });
+  }
+
+  hidesWishlist(steamId64: string): void {
+    this.wishlists.set(steamId64, { kind: 'unavailable' });
+  }
+
+  sells(...offers: StoreOffer[]): void {
+    this.offers = new Map(offers.map((sold) => [sold.appid, sold]));
+  }
+
+  async getWishlist(steamId64: string): Promise<WishlistResult> {
+    return this.wishlists.get(steamId64) ?? { kind: 'available', appids: [] };
+  }
+
+  async getStoreOffers(appids: number[]): Promise<StoreOffer[]> {
+    this.requestedOffers.push(appids);
+    if (!this.offers) throw new SteamApiError('Steam could not be reached');
+    return appids.flatMap((appid) => this.offers?.get(appid) ?? []);
   }
 
   async getReviews(appids: number[]): Promise<GameReviews[]> {

@@ -90,6 +90,11 @@ export function memberName(member: { displayName: string | null; steamId64: stri
   return member.displayName ?? member.steamId64;
 }
 
+/** Such as "Alice, Bob, or Carol". */
+export function listMemberNames(members: Member[]): string {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(members.map(memberName));
+}
+
 export function sharesPlaytime(member: Member): boolean {
   return member.library?.reportsPlaytime ?? false;
 }

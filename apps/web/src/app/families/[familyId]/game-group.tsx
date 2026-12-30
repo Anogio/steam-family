@@ -2,7 +2,7 @@
 
 import { pluralize } from '@/lib/format';
 import { useGames } from '@/lib/use-games';
-import type { GameCardContext } from './game-list';
+import type { GameCardContext } from './game-card';
 import { GameResults } from './game-results';
 import styles from './library.module.css';
 

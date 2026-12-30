@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { GameReviews, SteamProfile } from '@steam-family/api-types';
+import type { GameReviews, Price, SteamProfile } from '@steam-family/api-types';
 import { z } from 'zod';
 import {
   type FriendIdsResult,
@@ -9,6 +9,8 @@ import {
   type SteamGame,
   SteamGateway,
   type StoreDetails,
+  type StoreOffer,
+  type WishlistResult,
 } from '../application/steam-gateway.ts';
 
 const API_URL = 'https://api.steampowered.com';
@@ -52,17 +54,38 @@ const friendsSchema = z.object({
   friendslist: z.object({ friends: z.array(z.object({ steamid: z.string() })) }),
 });
 
-/** What the store calls demos and software. */
-const NOT_GAME_TYPES = new Set([1, 6]);
-/** Bundles have no package. */
-const purchaseOptionSchema = z.object({ packageid: z.number().optional() });
-const storeDetailsSchema = z.object({
+/** An empty wishlist comes without items. */
+const wishlistSchema = z.object({
+  response: z.object({ items: z.array(z.object({ appid })).default([]) }),
+});
+/** Steam's code for "access denied", in a header. */
+const ACCESS_DENIED = '15';
+
+const DLC_TYPE = 4;
+/** What the store calls demos, software and hardware. */
+const NOT_GAME_TYPES = new Set([1, 6, 10]);
+
+const purchaseOptionSchema = z.object({
+  /** Bundles have no package. */
+  packageid: z.number().optional(),
+  formatted_final_price: z.string().optional(),
+  formatted_original_price: z.string().optional(),
+  discount_pct: z.number().optional(),
+  /** Set where the law does not allow Steam to call the price a discount. */
+  price_cannot_be_displayed_as_discount: z.boolean().optional(),
+  active_discounts: z.array(z.object({ discount_end_date: z.number().optional() })).default([]),
+});
+
+/** Steam only sends the parts that were asked for. */
+const storeItemsSchema = z.object({
   response: z.object({
     store_items: z.array(
       z.object({
         // Zero for games that left the store.
         appid: z.number(),
+        name: z.string().optional(),
         type: z.number().optional(),
+        is_free: z.boolean().default(false),
         assets: z
           .object({ asset_url_format: z.string().optional(), header: z.string().optional() })
           .optional(),
@@ -71,21 +94,10 @@ const storeDetailsSchema = z.object({
             steam_release_date: z.number().optional(),
             // Set for games that came out elsewhere before.
             original_release_date: z.number().optional(),
+            is_coming_soon: z.boolean().optional(),
+            coming_soon_display: z.string().optional(),
           })
           .optional(),
-        best_purchase_option: purchaseOptionSchema.optional(),
-        purchase_options: z.array(purchaseOptionSchema).default([]),
-      }),
-    ),
-  }),
-});
-
-const reviewsSchema = z.object({
-  response: z.object({
-    store_items: z.array(
-      z.object({
-        // Zero for games that left the store.
-        appid: z.number(),
         reviews: z
           .object({
             summary_filtered: z
@@ -97,10 +109,21 @@ const reviewsSchema = z.object({
               .optional(),
           })
           .optional(),
+        best_purchase_option: purchaseOptionSchema.optional(),
+        purchase_options: z.array(purchaseOptionSchema).default([]),
       }),
     ),
   }),
 });
+type StoreItem = z.infer<typeof storeItemsSchema>['response']['store_items'][number];
+
+const DETAILS_REQUEST = {
+  include_assets: true,
+  include_release: true,
+  include_all_purchase_options: true,
+};
+/** Prices depend on it. */
+const OFFER_COUNTRY = 'FR';
 
 /** Steam's code for "no match". */
 const NO_MATCH = 42;
@@ -124,6 +147,15 @@ const PATIENT_POLICY: RequestPolicy = {
   retryDelaysMs: [5_000, 15_000, 30_000, 60_000],
 };
 const LIBRARY_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500, 1_000] };
+
+/** Prices take the store longer than the rest. */
+const OFFER_POLICY: RequestPolicy = { timeoutMs: 6_000, retryDelaysMs: [500] };
+
+interface SteamAnswer<T> {
+  data: T;
+  /** Steam's own status code, which it sends next to HTTP's. */
+  result: string | null;
+}
 
 class TransientSteamError extends SteamApiError {}
 class UnauthorizedSteamError extends SteamApiError {}
@@ -221,67 +253,66 @@ export class SteamWebApiGateway extends SteamGateway {
     };
   }
 
+  async getWishlist(steamId64: string): Promise<WishlistResult> {
+    const { data, result } = await this.requestAnswer(
+      '/IWishlistService/GetWishlist/v1/',
+      { steamid: steamId64 },
+      wishlistSchema,
+      INTERACTIVE_POLICY,
+    );
+    // Without this code, a private wishlist would look like an empty one.
+    if (result === ACCESS_DENIED) return { kind: 'unavailable' };
+    return { kind: 'available', appids: data.response.items.map((item) => item.appid) };
+  }
+
   async getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]> {
-    const { response } = await this.requestStoreItems(
+    const items = await this.requestStoreItems(
       appids,
-      { include_assets: true, include_release: true, include_all_purchase_options: true },
-      storeDetailsSchema,
+      DETAILS_REQUEST,
       patience === 'patient' ? PATIENT_POLICY : INTERACTIVE_POLICY,
     );
-    return response.store_items
-      .filter((item) => item.appid > 0)
-      .map(({ appid: id, type, assets, release, best_purchase_option, purchase_options }) => ({
-        appid: id,
-        coverUrl:
-          assets?.asset_url_format && assets.header
-            ? `${STORE_ASSET_URL}/${assets.asset_url_format.replace(FILENAME_PLACEHOLDER, assets.header)}`
-            : null,
-        isGame: type === undefined || !NOT_GAME_TYPES.has(type),
-        releaseDate: earliestDate(release?.original_release_date, release?.steam_release_date),
-        packageId:
-          [best_purchase_option, ...purchase_options].find((option) => option?.packageid)
-            ?.packageid ?? null,
-      }));
+    return items.map(toStoreDetails);
+  }
+
+  async getStoreOffers(appids: number[]): Promise<StoreOffer[]> {
+    const items = await this.requestStoreItems(
+      appids,
+      { ...DETAILS_REQUEST, include_reviews: true },
+      OFFER_POLICY,
+      OFFER_COUNTRY,
+    );
+    return items.map(toStoreOffer);
   }
 
   async getReviews(appids: number[]): Promise<GameReviews[]> {
-    const { response } = await this.requestStoreItems(
+    const items = await this.requestStoreItems(
       appids,
       { include_reviews: true },
-      reviewsSchema,
       INTERACTIVE_POLICY,
     );
-    return response.store_items.flatMap(({ appid: id, reviews }) => {
-      const summary = reviews?.summary_filtered;
-      if (!summary || summary.review_count === 0) return [];
-      return {
-        appid: id,
-        label: summary.review_score_label,
-        percentPositive: summary.percent_positive,
-        reviewCount: summary.review_count,
-      };
-    });
+    return items.flatMap((item) => toReviews(item) ?? []);
   }
 
   /** The store's API is public but undocumented. */
-  private requestStoreItems<T extends z.ZodType>(
+  private async requestStoreItems(
     appids: number[],
     dataRequest: Record<string, boolean>,
-    schema: T,
     policy: RequestPolicy,
-  ): Promise<z.infer<T>> {
-    return this.request(
+    country = 'US',
+  ): Promise<StoreItem[]> {
+    const { response } = await this.request(
       '/IStoreBrowseService/GetItems/v1/',
       {
         input_json: JSON.stringify({
           ids: appids.map((id) => ({ appid: id })),
-          context: { language: 'english', country_code: 'US' },
+          context: { language: 'english', country_code: country },
           data_request: dataRequest,
         }),
       },
-      schema,
+      storeItemsSchema,
       policy,
     );
+    return response.store_items.filter((item) => item.appid > 0);
   }
 
   private async request<T extends z.ZodType>(
@@ -290,6 +321,15 @@ export class SteamWebApiGateway extends SteamGateway {
     schema: T,
     policy: RequestPolicy,
   ): Promise<z.infer<T>> {
+    return (await this.requestAnswer(path, params, schema, policy)).data;
+  }
+
+  private async requestAnswer<T extends z.ZodType>(
+    path: string,
+    params: Record<string, string>,
+    schema: T,
+    policy: RequestPolicy,
+  ): Promise<SteamAnswer<z.infer<T>>> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.requestOnce(path, params, schema, policy.timeoutMs);
@@ -306,7 +346,7 @@ export class SteamWebApiGateway extends SteamGateway {
     params: Record<string, string>,
     schema: T,
     timeoutMs: number,
-  ): Promise<z.infer<T>> {
+  ): Promise<SteamAnswer<z.infer<T>>> {
     const url = `${API_URL}${path}?${new URLSearchParams(params)}`;
     let response: Response;
     let body: string;
@@ -329,8 +369,92 @@ export class SteamWebApiGateway extends SteamGateway {
 
     const parsed = schema.safeParse(parseJson(body));
     if (!parsed.success) throw new SteamApiError('Steam returned an unexpected response');
-    return parsed.data;
+    return { data: parsed.data, result: response.headers.get('x-eresult') };
   }
+}
+
+function toStoreDetails(item: StoreItem): StoreDetails {
+  const { assets, release, type } = item;
+  return {
+    appid: item.appid,
+    coverUrl:
+      assets?.asset_url_format && assets.header
+        ? `${STORE_ASSET_URL}/${assets.asset_url_format.replace(FILENAME_PLACEHOLDER, assets.header)}`
+        : null,
+    isGame: type === undefined || !NOT_GAME_TYPES.has(type),
+    releaseDate: earliestDate(release?.original_release_date, release?.steam_release_date),
+    packageId: findPackage(item)?.packageid ?? null,
+  };
+}
+
+/** The game on its own. What the store calls the best option can be a bundle with other games. */
+function findPackage({ best_purchase_option, purchase_options }: StoreItem) {
+  return [best_purchase_option, ...purchase_options].find((option) => option?.packageid);
+}
+
+function toStoreOffer(item: StoreItem): StoreOffer {
+  const details = toStoreDetails(item);
+  const comingSoon = item.release?.is_coming_soon ? describeRelease(item.release) : null;
+  return {
+    ...details,
+    name: item.name ?? `App ${item.appid}`,
+    // Until a game is out, this is only a guess.
+    releaseDate: comingSoon === null ? details.releaseDate : null,
+    isDlc: item.type === DLC_TYPE,
+    isFree: item.is_free,
+    comingSoon,
+    price: toPrice(item),
+    reviews: toReviews(item),
+  };
+}
+
+function toPrice(item: StoreItem): Price | null {
+  const packageOption = findPackage(item);
+  const option = packageOption ?? item.best_purchase_option;
+  if (!option?.formatted_final_price) return null;
+  const { discount_pct: percent, formatted_original_price: original } = option;
+  const endsAt = option.active_discounts[0]?.discount_end_date;
+  return {
+    current: option.formatted_final_price,
+    discount:
+      percent && original && !option.price_cannot_be_displayed_as_discount
+        ? { percent, original, endsAt: endsAt ? new Date(endsAt * 1_000).toISOString() : null }
+        : null,
+    isBundle: !packageOption,
+  };
+}
+
+/** The date is only as precise as what the store displays. */
+function describeRelease(release: NonNullable<StoreItem['release']>): string {
+  const { coming_soon_display: display, steam_release_date: timestamp } = release;
+  if (display === 'text_tba') return 'To be announced';
+  if (!timestamp) return 'Coming soon';
+  const date = new Date(timestamp * 1_000);
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    date.toLocaleDateString('en', { ...options, timeZone: 'UTC' });
+  switch (display) {
+    case 'date_full':
+      return format({ day: 'numeric', month: 'short', year: 'numeric' });
+    case 'date_month':
+      return format({ month: 'short', year: 'numeric' });
+    case 'date_quarter':
+      return `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}`;
+    case 'date_year':
+      return String(date.getUTCFullYear());
+    default:
+      return 'Coming soon';
+  }
+}
+
+function toReviews({ appid: id, reviews }: StoreItem): GameReviews | null {
+  const summary = reviews?.summary_filtered;
+  if (!summary || summary.review_count === 0) return null;
+  return {
+    appid: id,
+    label: summary.review_score_label,
+    percentPositive: summary.percent_positive,
+    reviewCount: summary.review_count,
+  };
 }
 
 /** Steam gives seconds, or zero for an unknown date. */

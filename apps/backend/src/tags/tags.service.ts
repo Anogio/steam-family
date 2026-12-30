@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Tag } from '@steam-family/api-types';
-import { GamesRepository } from '../games/games.repository.ts';
+import { KnownGames } from '../games/known-games.ts';
 import { AppError } from '../shared/errors.ts';
 import { TagsRepository } from './tags.repository.ts';
 
@@ -8,7 +8,7 @@ import { TagsRepository } from './tags.repository.ts';
 export class TagsService {
   constructor(
     private readonly tags: TagsRepository,
-    private readonly games: GamesRepository,
+    private readonly games: KnownGames,
   ) {}
 
   list(familyId: string): Promise<Tag[]> {
@@ -29,9 +29,7 @@ export class TagsService {
 
   async assign(familyId: string, tagId: string, appid: number): Promise<void> {
     if (!(await this.tags.belongsToFamily(familyId, tagId))) throw tagNotFound();
-    if (!(await this.games.exists(appid))) {
-      throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found');
-    }
+    await this.games.ensureKnown(appid);
     if (!(await this.tags.assign(tagId, appid))) throw tagNotFound();
   }
 

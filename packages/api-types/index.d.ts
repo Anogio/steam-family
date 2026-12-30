@@ -56,17 +56,22 @@ export interface GameSummary {
   coverUrl: string | null;
 }
 
-export interface Game extends GameSummary {
+/** A game with what the family says about it, whether or not anyone has it. */
+export interface FamilyGame extends GameSummary {
   /** The first release, on Steam or elsewhere, as `YYYY-MM-DD`. */
   releaseDate: string | null;
+  tagIds: string[];
+  /** Newest first. */
+  comments: Comment[];
+}
+
+/** A game in the library. */
+export interface Game extends FamilyGame {
   /** Bytes on Windows, or `null` when unknown. */
   installedSize: number | null;
   playtimeForever: number;
   playtime2weeks: number | null;
   playtimes: MemberPlaytime[];
-  tagIds: string[];
-  /** Newest first. */
-  comments: Comment[];
   /** When the game became new to the family, or `null` if it was there from the start. */
   addedAt: string | null;
 }
@@ -89,6 +94,39 @@ export interface GameReviews {
   label: string;
   percentPositive: number;
   reviewCount: number;
+}
+
+/** Formatted by Steam, with the currency. */
+export interface Price {
+  current: string;
+  discount: {
+    percent: number;
+    original: string;
+    /** Unknown for some discounts. */
+    endsAt: string | null;
+  } | null;
+  /** The game is only sold together with others. */
+  isBundle: boolean;
+}
+
+/** A game that a member wishes for and that is not in the library. */
+export interface WishlistGame extends FamilyGame {
+  isDlc: boolean;
+  isFree: boolean;
+  /** When the game should come out, in Steam's words, or `null` if it is out. */
+  comingSoon: string | null;
+  /** `null` when the game is free or cannot be bought. */
+  price: Price | null;
+  reviews: GameReviews | null;
+  /** The members who wish for it. */
+  wishedBy: string[];
+}
+
+export interface Wishlist {
+  /** The biggest discounts first, and the games that are not out yet last. */
+  games: WishlistGame[];
+  /** Members who hide their wishlist. */
+  privateMemberIds: string[];
 }
 
 /** What a member thinks of a game. Each member has at most one per game and family. */

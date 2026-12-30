@@ -263,3 +263,82 @@ test('getStoreDetails only outlasts refusals when it is patient', async () => {
   await expect(quick.gateway.getStoreDetails([10], 'quick')).rejects.toThrow('HTTP 429');
   expect(quick.fetchFn).toHaveBeenCalledTimes(2);
 });
+
+test('getWishlist tells a private wishlist from an empty one', async () => {
+  const answer = (response: unknown, result: string) =>
+    Response.json({ response }, { headers: { 'x-eresult': result } });
+  const { gateway } = gatewayAnswering(
+    answer({ items: [{ appid: 10, priority: 1, date_added: 1 }, { appid: 20 }] }, '1'),
+    answer({}, '1'),
+    answer({}, '15'),
+  );
+  expect(await gateway.getWishlist(ID)).toEqual({ kind: 'available', appids: [10, 20] });
+  expect(await gateway.getWishlist(ID)).toEqual({ kind: 'available', appids: [] });
+  expect(await gateway.getWishlist(ID)).toEqual({ kind: 'unavailable' });
+});
+
+describe('getStoreOffers', () => {
+  const offerOf = async (item: object) => {
+    const { gateway } = gatewayAnswering(
+      json({ response: { store_items: [{ appid: 10, name: 'A', type: 0, ...item }] } }),
+    );
+    return (await gateway.getStoreOffers([10]))[0];
+  };
+
+  test('prefers the price of the game alone to that of a bundle', async () => {
+    const bundle = {
+      bundleid: 8,
+      formatted_final_price: '7,02€',
+      formatted_original_price: '22,99€',
+      discount_pct: 69,
+    };
+    const alone = {
+      packageid: 9,
+      formatted_final_price: '7,49€',
+      formatted_original_price: '14,99€',
+      discount_pct: 50,
+      active_discounts: [{ discount_end_date: 1799085600 }],
+    };
+    expect(
+      await offerOf({ best_purchase_option: bundle, purchase_options: [bundle, alone] }),
+    ).toMatchObject({
+      price: {
+        current: '7,49€',
+        discount: { percent: 50, original: '14,99€', endsAt: '2027-01-04T18:00:00.000Z' },
+        isBundle: false,
+      },
+    });
+    expect(
+      await offerOf({ best_purchase_option: bundle, purchase_options: [bundle] }),
+    ).toMatchObject({
+      price: { current: '7,02€', discount: { percent: 69, endsAt: null }, isBundle: true },
+    });
+  });
+
+  test('describes games without a discount, free games and extensions', async () => {
+    const option = { packageid: 9, formatted_final_price: '32,00€' };
+    expect(await offerOf({ type: 4, best_purchase_option: option })).toMatchObject({
+      isGame: true,
+      isDlc: true,
+      price: { current: '32,00€', discount: null, isBundle: false },
+    });
+    expect(await offerOf({ is_free: true })).toMatchObject({ isFree: true, price: null });
+    expect(await offerOf({ type: 10 })).toMatchObject({ isGame: false });
+  });
+
+  test.each([
+    ['text_tba', undefined, 'To be announced'],
+    ['text_comingsoon', undefined, 'Coming soon'],
+    ['date_full', 1805205600, 'Mar 16, 2027'],
+    ['date_month', 1805205600, 'Mar 2027'],
+    ['date_quarter', 1822287600, 'Q3 2027'],
+    ['date_year', 1822287600, '2027'],
+  ])('says when a game comes out (%s)', async (display, date, expected) => {
+    const release = {
+      is_coming_soon: true,
+      coming_soon_display: display,
+      steam_release_date: date,
+    };
+    expect(await offerOf({ release })).toMatchObject({ comingSoon: expected, releaseDate: null });
+  });
+});

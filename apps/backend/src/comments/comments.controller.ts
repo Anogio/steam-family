@@ -12,8 +12,7 @@ import { z } from 'zod';
 import { CurrentUser } from '../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../families/family-access.guard.ts';
-import { GamesRepository } from '../games/games.repository.ts';
-import { AppError } from '../shared/errors.ts';
+import { KnownGames } from '../games/known-games.ts';
 import { appidPipe, storableText, ZodPipe } from '../shared/validation.ts';
 import { CommentsRepository } from './comments.repository.ts';
 
@@ -38,7 +37,7 @@ const commentSchema = z.object(
 export class CommentsController {
   constructor(
     private readonly comments: CommentsRepository,
-    private readonly games: GamesRepository,
+    private readonly games: KnownGames,
   ) {}
 
   /** Each member has at most one comment per game, so saving again replaces it. */
@@ -50,9 +49,7 @@ export class CommentsController {
     @Body(new ZodPipe(commentSchema)) body: z.infer<typeof commentSchema>,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    if (!(await this.games.exists(appid))) {
-      throw new AppError(HttpStatus.NOT_FOUND, 'GAME_NOT_FOUND', 'Game not found');
-    }
+    await this.games.ensureKnown(appid);
     await this.comments.save(
       { familyId, appid, authorSteamAccountId: user.steamAccountId },
       { text: body.text, grade: body.grade },
