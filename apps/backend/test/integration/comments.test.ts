@@ -99,13 +99,13 @@ describe('discovering games', () => {
     expect((await discovered(1)).toSorted()).toEqual([20, 30, 50]);
   });
 
-  test('gives 5 games, which only depend on the seed', async () => {
+  test('gives 3 games, which only depend on the seed', async () => {
     const appids = Array.from({ length: 20 }, (_, index) => 100 + index);
     app.steam.owns(BOB, ...appids.map((appid) => game(appid, 10)));
     await app.collect((await bob.get('/auth/me')).body.steamAccountId);
     for (const appid of appids) await write(bob, appid, 'Try it', 8);
     const first = await discovered(1);
-    expect(new Set(first).size).toBe(5);
+    expect(new Set(first).size).toBe(3);
     expect(await discovered(1)).toEqual(first);
     expect(await discovered(2)).not.toEqual(first);
     for (const seed of ['x', '-1', '1.5']) expect((await discover(seed)).status).toBe(400);

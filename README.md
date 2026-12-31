@@ -75,7 +75,7 @@ Integration tests create their own databases and never touch your development da
 - "Top rated" sorts by the average of those grades, not by the Steam review score. Games with only
   ungraded comments come next, and games without comments last.
 - "Most distinct players" sorts by how many members have played a game, then by total playtime.
-- "Discover" shows 5 random games that the user never played and that have a comment, unless their
+- "Discover" shows 3 random games that the user never played and that have a comment, unless their
   average grade is below 6. Searching, filtering or sorting goes back to the normal list. The selection
   is not stored, and is not in the address.
 - The library has three views, "Games", "New" and "Wishlist". "New" lists comments and the games that are new to the

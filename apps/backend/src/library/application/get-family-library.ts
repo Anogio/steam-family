@@ -4,7 +4,7 @@ import { AppError } from '../../shared/errors.ts';
 import { deriveLibraryState } from '../domain/library-state.ts';
 import { type GameQuery, LibraryRepository } from '../infrastructure/library.repository.ts';
 
-const DISCOVERED_GAMES = 5;
+const DISCOVERED_GAMES = 3;
 
 @Injectable()
 export class GetFamilyLibrary {
