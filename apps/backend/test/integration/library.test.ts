@@ -73,6 +73,15 @@ describe('aggregation', () => {
     expect((await sorted('random')).status).toBe(400);
   });
 
+  test('can start with the games that most members played', async () => {
+    app.steam.owns(ALICE, game(10, 1), game(20, 30), game(30, 0), game(40, 2));
+    app.steam.owns(BOB, game(10, 1), game(20, 0), game(30, 500), game(40, 1));
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    const { body } = await client.get(`${path}/library?sort=player_count_desc`);
+    expect(appids(body)).toEqual([40, 10, 30, 20]);
+  });
+
   test('returns one game, named after its AppID when Steam gives no name', async () => {
     app.steam.owns(BOB, { ...game(99, 1), name: null });
     await app.collect(bobId);
@@ -111,7 +120,13 @@ describe('finding games', () => {
     app.steam.owns(BOB);
     await app.collect(aliceId);
     await app.collect(bobId);
-    for (const sort of ['playtime_desc', 'recent_playtime_desc', 'grade_desc', 'added_desc']) {
+    for (const sort of [
+      'playtime_desc',
+      'recent_playtime_desc',
+      'grade_desc',
+      'added_desc',
+      'player_count_desc',
+    ]) {
       expect(appids(await find(`sort=${sort}`))).toEqual([3, 2, 1]);
     }
   });

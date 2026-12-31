@@ -45,6 +45,11 @@ const ORDER_BY: Record<SortOrder, SQL> = {
     json_array_length(comments) DESC,
     ${BY_NAME}`,
   added_desc: sql`"addedAt" DESC NULLS LAST, ${BY_NAME}`,
+  player_count_desc: sql`
+    (SELECT count(*) FROM json_array_elements(playtimes) AS playtime
+      WHERE (playtime ->> 'playtimeForever')::int > 0) DESC,
+    "playtimeForever" DESC,
+    ${BY_NAME}`,
 };
 
 @Injectable()

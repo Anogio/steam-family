@@ -21,6 +21,7 @@ export const SORT_LABELS: Record<SortOrder, string> = {
   recent_playtime_desc: 'Most played recently',
   playtime_desc: 'Most played',
   grade_desc: 'Top rated',
+  player_count_desc: 'Most distinct players',
   added_desc: 'Recently added',
 };
 /** Decided by the API. */

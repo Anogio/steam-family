@@ -76,7 +76,13 @@ export interface Game extends FamilyGame {
   addedAt: string | null;
 }
 
-export type SortOrder = 'playtime_desc' | 'recent_playtime_desc' | 'grade_desc' | 'added_desc';
+export type SortOrder =
+  | 'playtime_desc'
+  | 'recent_playtime_desc'
+  | 'grade_desc'
+  | 'added_desc'
+  /** By how many members have played the game. */
+  | 'player_count_desc';
 
 /** Up to 100 of the games that match a request, in the requested order. */
 export interface GamePage {
