@@ -39,6 +39,9 @@ pnpm db:migrate
 pnpm dev                           # web on :3000, API on :3001
 ```
 
+The advisor also needs an OpenAI API key, in `OPENAI_API_KEY`. Without it, everything else works and
+the advisor says that it is not available.
+
 | Command                                      | Purpose                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------- |
 | `pnpm test`                                  | Unit and integration tests. Integration tests need `pnpm db:up`. |
@@ -74,11 +77,12 @@ Integration tests create their own databases and never touch your development da
   leaves.
 - "Top rated" sorts by the average of those grades, not by the Steam review score. Games with only
   ungraded comments come next, and games without comments last.
+- "Most played by me" sorts by the playtime of the user, then by total playtime.
 - "Most distinct players" sorts by how many members have played a game, then by total playtime.
 - "Discover" shows 3 random games that the user never played and that have a comment, unless their
   average grade is below 6. Searching, filtering or sorting goes back to the normal list. The selection
   is not stored, and is not in the address.
-- The library has three views, "Games", "New" and "Wishlist". "New" lists comments and the games that are new to the
+- The library has four views, "Games", "New", "Wishlist" and "Advisor". "New" lists comments and the games that are new to the
   family, newest first, with the same cards as "Games". It can show only one of the two. A game is new
   when every member who owns or owned it got it after joining. Dates are those of the collection that
   found the game, up to a day late. Free games appear when someone first plays them, and games that
@@ -102,6 +106,26 @@ Integration tests create their own databases and never touch your development da
   the header switches to another.
 - The playtime of past days is kept, although nothing shows it yet. It grows by about one row per
   played game, per member, per day.
+
+## How the advisor works
+
+- It is a conversation with a language model, GPT-6 Luna, that helps the user pick their next game. It
+  is told to refuse anything else.
+- It has three tools, and all only read. `searchGames` is the search of "Games", with the same filters
+  and sorts, and can also keep to the games that the user owns. `listWishlist` lists the wishlist of
+  the user. They run the same code as the pages. `getSteamDetails` reads the store's summary, tags,
+  play modes and device support of games, live from Steam.
+- The API gives the tools the user and the family. The model cannot choose them, so it never reaches
+  another family.
+- Conversations are not stored. The browser keeps the current one while the user stays in the family,
+  sends all of it with each question, and loses it on reload. The database only counts the questions
+  of each user per day.
+- OpenAI receives the questions, and what the tools return: names, playtimes, comments, grades, tags
+  and wishlists. The API asks OpenAI not to store the conversations.
+- `apps/backend/src/advisor/advisor-limits.ts` holds the limits on the length of a conversation, on searches per
+  question, and on questions per day, for each user and for everyone together.
+- The answers name the suggested games with their Steam identifiers, and the page shows their cards.
+  Identifiers that are neither in the library nor in the wishlist are ignored.
 
 ## What to know about Steam
 

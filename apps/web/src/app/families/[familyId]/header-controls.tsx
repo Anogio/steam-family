@@ -45,7 +45,7 @@ export function FamilyNav({ familyId }: { familyId: string }) {
     {
       href: base,
       label: 'Library',
-      isCurrent: [base, `${base}/new`, `${base}/wishlist`].includes(pathname),
+      isCurrent: [base, `${base}/new`, `${base}/wishlist`, `${base}/advisor`].includes(pathname),
     },
     { href: `${base}/members`, label: 'Members', isCurrent: pathname === `${base}/members` },
     { href: `${base}/tags`, label: 'Tags', isCurrent: pathname === `${base}/tags` },

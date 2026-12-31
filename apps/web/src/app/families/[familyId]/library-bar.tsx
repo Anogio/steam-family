@@ -4,7 +4,7 @@ import styles from './library-bar.module.css';
 
 interface LibraryBarProps {
   familyId: string;
-  current: 'games' | 'new' | 'wishlist';
+  current: 'games' | 'new' | 'wishlist' | 'advisor';
   /** Stays in reach next to the switch on large screens. */
   children?: ReactNode;
 }
@@ -27,6 +27,9 @@ export function LibraryBar({ familyId, current, children }: LibraryBarProps) {
             aria-current={current === 'wishlist' ? 'page' : undefined}
           >
             Wishlist
+          </Link>
+          <Link href={`${base}/advisor`} aria-current={current === 'advisor' ? 'page' : undefined}>
+            Advisor
           </Link>
         </div>
       </nav>

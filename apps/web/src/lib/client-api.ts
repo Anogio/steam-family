@@ -20,6 +20,17 @@ export async function callApi<T = void>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  const text = await (await requestApi(method, path, body, signal)).text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** For answers that arrive bit by bit. */
+export async function requestApi(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal | null,
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
@@ -40,9 +51,8 @@ export async function callApi<T = void>(
     window.location.assign('/');
     throw new ApiError('Your session has ended. Sign in again.');
   }
-  const text = await response.text();
-  if (!response.ok) throw parseError(text, response.status >= 500);
-  return (text ? JSON.parse(text) : undefined) as T;
+  if (!response.ok) throw parseError(await response.text(), response.status >= 500);
+  return response;
 }
 
 function parseError(text: string, isTemporary: boolean): ApiError {

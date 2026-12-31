@@ -1,4 +1,12 @@
-import type { CurrentUser, Family, GamePage, Member, NewsPage, Tag } from '@steam-family/api-types';
+import type {
+  AdvisorStatus,
+  CurrentUser,
+  Family,
+  GamePage,
+  Member,
+  NewsPage,
+  Tag,
+} from '@steam-family/api-types';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -36,4 +44,6 @@ export const getMembers = (id: string) =>
   get<Member[]>(`/families/${encodeURIComponent(id)}/members`);
 export const getGames = (path: string) => get<GamePage>(path);
 export const getNews = (path: string) => get<NewsPage>(path);
+export const getAdvisorStatus = (id: string) =>
+  get<AdvisorStatus>(`/families/${encodeURIComponent(id)}/advisor`);
 export const getTags = (id: string) => get<Tag[]>(`/families/${encodeURIComponent(id)}/tags`);

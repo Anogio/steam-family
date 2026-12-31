@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Avatar } from '@/components/avatar';
 import { memberName } from '@/lib/library';
 import { getCurrentUser, getFamilies, getFamily } from '@/lib/server-api';
+import { AdvisorChatProvider } from './advisor/advisor-chat';
 import { FamilySwitcher } from './family-switcher';
 import { FamilyMenu, FamilyNav, SignOutButton } from './header-controls';
 import styles from './layout.module.css';
@@ -37,7 +38,9 @@ export default async function FamilyLayout({
           </div>
         </FamilyMenu>
       </header>
-      <main className={styles.main}>{children}</main>
+      <AdvisorChatProvider key={family.id}>
+        <main className={styles.main}>{children}</main>
+      </AdvisorChatProvider>
     </>
   );
 }

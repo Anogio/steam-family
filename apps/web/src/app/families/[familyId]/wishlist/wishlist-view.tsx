@@ -37,7 +37,7 @@ export function WishlistView({ familyId, members, ...family }: WishlistViewProps
     familyId,
     members,
     ...family,
-    canGrade: false,
+    canGrade: () => false,
     onChange: load,
   });
 

@@ -16,8 +16,8 @@ interface GameCardsOptions {
   currentSteamAccountId: string;
   members: Member[];
   initialTags: Tag[];
-  /** Whether the games can be graded, which makes no sense before playing them. */
-  canGrade?: boolean;
+  /** Whether a game can be graded, which makes no sense before anyone could play it. */
+  canGrade?: (game: FamilyGame) => boolean;
   /** Called after the tags or comments of a game changed, to load them again. */
   onChange: () => void;
 }
@@ -29,7 +29,7 @@ export function useGameCards(options: GameCardsOptions) {
     currentSteamAccountId,
     members,
     initialTags,
-    canGrade = true,
+    canGrade = () => true,
     onChange,
   } = options;
   const [tags, setTags] = useState(initialTags);
@@ -118,7 +118,7 @@ export function useGameCards(options: GameCardsOptions) {
         <CommentDialog
           familyId={familyId}
           game={commentedGame}
-          canGrade={canGrade}
+          canGrade={canGrade(commentedGame)}
           comment={commentedGame.comments.find(
             (comment) => comment.author.steamAccountId === currentSteamAccountId,
           )}
