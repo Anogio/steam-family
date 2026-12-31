@@ -19,6 +19,7 @@ const DEFAULT_SORT: SortOrder = 'recent_playtime_desc';
 /** In the order in which they are offered. */
 export const SORT_LABELS: Record<SortOrder, string> = {
   recent_playtime_desc: 'Most played recently',
+  my_playtime_desc: 'Most played by me',
   playtime_desc: 'Most played',
   grade_desc: 'Top rated',
   player_count_desc: 'Most distinct players',

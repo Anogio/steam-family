@@ -4,13 +4,8 @@ import { z } from 'zod';
 import { CurrentUser } from '../../auth/auth.guard.ts';
 import type { AuthenticatedUser } from '../../auth/sessions.repository.ts';
 import { FamilyAccessGuard } from '../../families/family-access.guard.ts';
-import {
-  appidPipe,
-  commaSeparated,
-  offsetSchema,
-  storableText,
-  ZodPipe,
-} from '../../shared/validation.ts';
+import { appidPipe, commaSeparated, offsetSchema, ZodPipe } from '../../shared/validation.ts';
+import { type GameSearch, gameSearchSchema } from '../application/game-search.ts';
 import { GetFamilyLibrary } from '../application/get-family-library.ts';
 
 const flagSchema = z
@@ -18,21 +13,17 @@ const flagSchema = z
   .default('false')
   .transform((value) => value === 'true');
 
-const gameQuerySchema = z.object({
-  search: storableText()
-    .pipe(z.string().trim().max(200, 'Search for 200 characters or fewer'))
-    .default(''),
-  sort: z
-    .enum(
-      ['playtime_desc', 'recent_playtime_desc', 'grade_desc', 'added_desc', 'player_count_desc'],
-      { error: 'Unknown sort order' },
-    )
-    .default('recent_playtime_desc'),
-  tags: commaSeparated().pipe(z.array(z.guid('Invalid tag identifier')).max(50, 'Too many tags')),
-  untagged: flagSchema,
-  unplayedByMe: flagSchema,
-  offset: offsetSchema,
-});
+/** In an address, everything is text. */
+const gameQuerySchema = z
+  .looseObject({
+    tags: commaSeparated(),
+    untagged: flagSchema,
+    unplayedByMe: flagSchema,
+    ownedByMe: flagSchema,
+    offset: offsetSchema,
+  })
+  .transform(({ tags, ...query }): z.input<typeof gameSearchSchema> => ({ ...query, tagIds: tags }))
+  .pipe(gameSearchSchema);
 
 const discoverQuerySchema = z.object({
   seed: z.coerce.number('Invalid seed').int('Invalid seed').min(0, 'Invalid seed'),
@@ -46,15 +37,10 @@ export class LibraryController {
   @Get()
   findGames(
     @Param('familyId') familyId: string,
-    @Query(new ZodPipe(gameQuerySchema)) query: z.infer<typeof gameQuerySchema>,
+    @Query(new ZodPipe(gameQuerySchema)) query: GameSearch,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<GamePage> {
-    const { tags, unplayedByMe, ...rest } = query;
-    return this.library.findGames(familyId, {
-      ...rest,
-      tagIds: tags,
-      unplayedBy: unplayedByMe ? user.steamAccountId : undefined,
-    });
+    return this.library.searchGames(familyId, user.steamAccountId, query);
   }
 
   @Get('discover')

@@ -115,6 +115,25 @@ describe('finding games', () => {
     expect((await client.get(`${path}/library?unplayedByMe=maybe`)).status).toBe(400);
   });
 
+  test('puts first what the user played most, whatever the others played', async () => {
+    app.steam.owns(ALICE, game(10, 100), game(20, 300), game(50, 0));
+    app.steam.borrows(ALICE, game(40, 200));
+    app.steam.owns(BOB, game(10, 900), game(30, 500), game(40, 0));
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    expect(appids(await find('sort=my_playtime_desc'))).toEqual([20, 40, 10, 30, 50]);
+  });
+
+  test('keeps the games that the user owns, without those they borrowed', async () => {
+    app.steam.owns(ALICE, game(10, 100), game(20, 0));
+    app.steam.borrows(ALICE, game(40, 5));
+    app.steam.owns(BOB, game(20, 7), game(30, 500), game(40, 0));
+    await app.collect(aliceId);
+    await app.collect(bobId);
+    expect(appids(await find('ownedByMe=true')).toSorted()).toEqual([10, 20]);
+    expect(appids(await find('ownedByMe=true&unplayedByMe=true'))).toEqual([20]);
+  });
+
   test('orders names naturally, and uses them to break ties', async () => {
     app.steam.owns(ALICE, named(1, 'Portal 10'), named(2, 'portal 2'), named(3, 'Among Us'));
     app.steam.owns(BOB);

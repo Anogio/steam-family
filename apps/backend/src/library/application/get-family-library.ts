@@ -2,7 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Game, GamePage, Member } from '@steam-family/api-types';
 import { AppError } from '../../shared/errors.ts';
 import { deriveLibraryState } from '../domain/library-state.ts';
-import { type GameQuery, LibraryRepository } from '../infrastructure/library.repository.ts';
+import { LibraryRepository } from '../infrastructure/library.repository.ts';
+import type { GameSearch } from './game-search.ts';
 
 const DISCOVERED_GAMES = 3;
 
@@ -18,8 +19,20 @@ export class GetFamilyLibrary {
     }));
   }
 
-  findGames(familyId: string, query: GameQuery): Promise<GamePage> {
-    return this.library.findGames(familyId, query);
+  /** What a member finds in the library, up to 100 games at a time unless there is a limit. */
+  searchGames(
+    familyId: string,
+    steamAccountId: string,
+    { sort, unplayedByMe, ownedByMe, ...search }: GameSearch,
+    limit?: number,
+  ): Promise<GamePage> {
+    return this.library.findGames(familyId, {
+      ...search,
+      sort: sort === 'my_playtime_desc' ? { playedBy: steamAccountId } : sort,
+      unplayedBy: unplayedByMe ? steamAccountId : undefined,
+      ownedBy: ownedByMe ? steamAccountId : undefined,
+      limit,
+    });
   }
 
   /** Random games that the family recommends to a member who never played them. */

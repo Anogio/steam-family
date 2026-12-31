@@ -21,15 +21,19 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
+  /** Only games that this member owns, and not those that they only borrowed. */
+  ownedBy?: string;
   /** Only games that the family commented on, unless it graded them below 6 on average. */
   recommended?: boolean;
   /** Only these games. */
   appids?: number[];
 }
 
+type FamilySortOrder = Exclude<SortOrder, 'my_playtime_desc'>;
+
 export interface GameQuery extends GameFilter {
-  /** A seed always gives the same random order. */
-  sort: SortOrder | { seed: number };
+  /** `playedBy` puts what this member played most first. A seed always gives the same random order. */
+  sort: FamilySortOrder | { playedBy: string } | { seed: number };
   /** How many matching games to skip. */
   offset: number;
   limit?: number;
@@ -41,7 +45,7 @@ const BY_NAME = sql`name COLLATE "natural_order", appid`;
 const AVERAGE_GRADE = sql`
   (SELECT avg((comment ->> 'grade')::int) FROM json_array_elements(comments) AS comment)`;
 
-const ORDER_BY: Record<SortOrder, SQL> = {
+const ORDER_BY: Record<FamilySortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
   // Among equal averages, the one that more members agree on comes first. Comments without a grade
@@ -122,7 +126,8 @@ export class LibraryRepository {
           ${gameAnnotations(sql`g.appid`)},
           (SELECT ${isoTimestamp(sql`added_at`)} FROM additions WHERE appid = g.appid)
             AS "addedAt",
-          array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by
+          array_agg(ag.steam_account_id) FILTER (WHERE ag.playtime_forever > 0) AS played_by,
+          array_agg(ag.steam_account_id) FILTER (WHERE ag.status = 'owned') AS owned_by
         ${familyGames(familyId)}
         GROUP BY g.appid
       ),
@@ -152,6 +157,13 @@ export class LibraryRepository {
 
 function orderBy(sort: GameQuery['sort']): SQL {
   if (typeof sort === 'string') return ORDER_BY[sort];
+  if ('playedBy' in sort) {
+    return sql`
+      coalesce((SELECT (playtime ->> 'playtimeForever')::int
+        FROM json_array_elements(playtimes) AS playtime
+        WHERE playtime ->> 'steamAccountId' = ${sort.playedBy}), 0) DESC,
+      ${ORDER_BY.playtime_desc}`;
+  }
   return sql`md5(appid || ':' || ${sort.seed}::text), appid`;
 }
 
@@ -170,6 +182,9 @@ function filterConditions(filter: GameFilter): SQL[] {
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
+  }
+  if (filter.ownedBy !== undefined) {
+    conditions.push(sql`${filter.ownedBy}::uuid = ANY (owned_by)`);
   }
   if (filter.recommended) {
     conditions.push(sql`json_array_length(comments) > 0`);

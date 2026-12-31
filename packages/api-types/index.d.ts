@@ -79,6 +79,7 @@ export interface Game extends FamilyGame {
 export type SortOrder =
   | 'playtime_desc'
   | 'recent_playtime_desc'
+  | 'my_playtime_desc'
   | 'grade_desc'
   | 'added_desc'
   /** By how many members have played the game. */
@@ -160,6 +161,24 @@ export interface NewsPage {
   itemCount: number;
   /** The games of these items, except those that left the library since. */
   games: Game[];
+}
+
+export interface AdvisorStatus {
+  /** `false` when this site has no access to a language model. */
+  isAvailable: boolean;
+}
+
+/** What a user or the advisor said. Only the browser keeps it. */
+export interface AdvisorMessage {
+  role: 'user' | 'assistant';
+  /** The advisor links the games that it suggests: `[Name](game:AppID)`. */
+  text: string;
+}
+
+/** Games that the advisor suggested, except those that are not there anymore. */
+export interface AdvisedGames {
+  library: Game[];
+  wishlist: WishlistGame[];
 }
 
 export interface Tag {
