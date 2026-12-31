@@ -34,6 +34,10 @@ const gameQuerySchema = z.object({
   offset: offsetSchema,
 });
 
+const discoverQuerySchema = z.object({
+  seed: z.coerce.number('Invalid seed').int('Invalid seed').min(0, 'Invalid seed'),
+});
+
 @Controller('families/:familyId/library')
 @UseGuards(FamilyAccessGuard)
 export class LibraryController {
@@ -51,6 +55,15 @@ export class LibraryController {
       tagIds: tags,
       unplayedBy: unplayedByMe ? user.steamAccountId : undefined,
     });
+  }
+
+  @Get('discover')
+  discoverGames(
+    @Param('familyId') familyId: string,
+    @Query(new ZodPipe(discoverQuerySchema)) { seed }: z.infer<typeof discoverQuerySchema>,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<GamePage> {
+    return this.library.discoverGames(familyId, user.steamAccountId, seed);
   }
 
   @Get(':appid')

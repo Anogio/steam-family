@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { game } from '../support/fake-steam.ts';
 import { ALICE, type ApiClient, BOB, CAROL, TestApp } from '../support/test-app.ts';
 
@@ -75,6 +75,42 @@ test('the library can start with the games that the family grades best', async (
   expect(body.games.map((found: { appid: number }) => found.appid)).toEqual([
     40, 30, 20, 60, 10, 50,
   ]);
+});
+
+describe('discovering games', () => {
+  const discover = async (seed: number | string) =>
+    alice.get(`${path}/library/discover?seed=${seed}`);
+  const discovered = async (seed: number) =>
+    (await discover(seed)).body.games.map((found: { appid: number }) => found.appid);
+
+  test('finds commented games that the user never played, unless they are graded below 6', async () => {
+    app.steam.owns(ALICE, game(10, 100), game(20, 0));
+    app.steam.owns(BOB, ...[10, 20, 30, 40, 50, 60, 70].map((appid) => game(appid, 100)));
+    await app.collect((await alice.get('/auth/me')).body.steamAccountId);
+    await app.collect((await bob.get('/auth/me')).body.steamAccountId);
+    await write(bob, 10, 'Played by Alice', 10);
+    await write(bob, 20, 'Owned by Alice, but never played', 6);
+    await write(bob, 30, 'No grade', null);
+    await write(bob, 40, 'Bad', 5);
+    await write(bob, 50, 'Bad', 5);
+    await write(alice, 50, 'Looks good', 7);
+    await write(bob, 60, 'Bad', 3);
+    await write(alice, 60, 'No grade', null);
+    expect((await discovered(1)).toSorted()).toEqual([20, 30, 50]);
+  });
+
+  test('gives 5 games, which only depend on the seed', async () => {
+    const appids = Array.from({ length: 20 }, (_, index) => 100 + index);
+    app.steam.owns(BOB, ...appids.map((appid) => game(appid, 10)));
+    await app.collect((await bob.get('/auth/me')).body.steamAccountId);
+    for (const appid of appids) await write(bob, appid, 'Try it', 8);
+    const first = await discovered(1);
+    expect(new Set(first).size).toBe(5);
+    expect(await discovered(1)).toEqual(first);
+    expect(await discovered(2)).not.toEqual(first);
+    for (const seed of ['x', '-1', '1.5']) expect((await discover(seed)).status).toBe(400);
+    expect((await alice.get(`${path}/library/discover`)).status).toBe(400);
+  });
 });
 
 test('a grade is optional, and can be taken back', async () => {

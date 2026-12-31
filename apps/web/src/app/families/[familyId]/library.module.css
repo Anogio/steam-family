@@ -72,6 +72,26 @@
   margin-bottom: -0.75rem;
 }
 
+.discover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.discoverButton {
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding-inline: 1.1rem 1.4rem;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.pips {
+  fill: var(--accent);
+}
+
 /* The sort is next to the search, or below the filters on phones, where the bar has no room. */
 .barSort {
   flex: none;
@@ -296,6 +316,10 @@
   .displaySort {
     display: block;
     flex-basis: 100%;
+  }
+
+  .discoverButton {
+    flex: 1 0 100%;
   }
 
   .grades {

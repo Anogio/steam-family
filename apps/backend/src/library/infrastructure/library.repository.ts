@@ -11,6 +11,7 @@ import { familyGames } from './family-games.ts';
 export type MemberRecord = Omit<Member, 'libraryState'>;
 
 const PAGE_SIZE = 100;
+const LOWEST_RECOMMENDED_GRADE = 6;
 
 export interface GameFilter {
   search?: string;
@@ -20,12 +21,15 @@ export interface GameFilter {
   untagged?: boolean;
   /** Only games that this member never played, whether or not they own them. */
   unplayedBy?: string;
+  /** Only games that the family commented on, unless it graded them below 6 on average. */
+  recommended?: boolean;
   /** Only these games. */
   appids?: number[];
 }
 
 export interface GameQuery extends GameFilter {
-  sort: SortOrder;
+  /** A seed always gives the same random order. */
+  sort: SortOrder | { seed: number };
   /** How many matching games to skip. */
   offset: number;
   limit?: number;
@@ -33,14 +37,17 @@ export interface GameQuery extends GameFilter {
 
 const BY_NAME = sql`name COLLATE "natural_order", appid`;
 
+/** `NULL` without any grade. */
+const AVERAGE_GRADE = sql`
+  (SELECT avg((comment ->> 'grade')::int) FROM json_array_elements(comments) AS comment)`;
+
 const ORDER_BY: Record<SortOrder, SQL> = {
   playtime_desc: sql`"playtimeForever" DESC, ${BY_NAME}`,
   recent_playtime_desc: sql`coalesce("playtime2weeks", 0) DESC, "playtimeForever" DESC, ${BY_NAME}`,
   // Among equal averages, the one that more members agree on comes first. Comments without a grade
   // still put a game before those that nobody wrote about.
   grade_desc: sql`
-    (SELECT avg((comment ->> 'grade')::int) FROM json_array_elements(comments) AS comment)
-      DESC NULLS LAST,
+    ${AVERAGE_GRADE} DESC NULLS LAST,
     (SELECT count(comment ->> 'grade') FROM json_array_elements(comments) AS comment) DESC,
     json_array_length(comments) DESC,
     ${BY_NAME}`,
@@ -126,7 +133,7 @@ export class LibraryRepository {
         WHERE ${sql.join(filterConditions(filter), sql` AND `)}
       ),
       page AS (
-        SELECT *, row_number() OVER (ORDER BY ${ORDER_BY[sort]}) AS position
+        SELECT *, row_number() OVER (ORDER BY ${orderBy(sort)}) AS position
         FROM matches
         ORDER BY position
         LIMIT ${limit} OFFSET ${offset}
@@ -141,6 +148,11 @@ export class LibraryRepository {
     if (!page) throw new Error('The library query returned no row');
     return page;
   }
+}
+
+function orderBy(sort: GameQuery['sort']): SQL {
+  if (typeof sort === 'string') return ORDER_BY[sort];
+  return sql`md5(appid || ':' || ${sort.seed}::text), appid`;
 }
 
 function filterConditions(filter: GameFilter): SQL[] {
@@ -158,6 +170,10 @@ function filterConditions(filter: GameFilter): SQL[] {
   if (filter.untagged) conditions.push(sql`cardinality("tagIds") = 0`);
   if (filter.unplayedBy !== undefined) {
     conditions.push(sql`${filter.unplayedBy}::uuid <> ALL (coalesce(played_by, '{}'))`);
+  }
+  if (filter.recommended) {
+    conditions.push(sql`json_array_length(comments) > 0`);
+    conditions.push(sql`coalesce(${AVERAGE_GRADE} >= ${LOWEST_RECOMMENDED_GRADE}, true)`);
   }
   if (filter.appids) {
     const appids = sql.join(

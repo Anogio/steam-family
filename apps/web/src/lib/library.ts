@@ -77,6 +77,11 @@ export function gamesPath(familyId: string, query: GameQuery): string {
   return `/families/${encodeURIComponent(familyId)}/library?${parameters}`;
 }
 
+/** Every seed gives another selection. */
+export function discoverPath(familyId: string, seed: number): string {
+  return `/families/${encodeURIComponent(familyId)}/library/discover?seed=${seed}`;
+}
+
 function filterParameters(
   query: Pick<GameQuery, 'search' | 'tagIds' | 'unplayedByMe'>,
 ): URLSearchParams {

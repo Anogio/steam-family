@@ -4,6 +4,8 @@ import { AppError } from '../../shared/errors.ts';
 import { deriveLibraryState } from '../domain/library-state.ts';
 import { type GameQuery, LibraryRepository } from '../infrastructure/library.repository.ts';
 
+const DISCOVERED_GAMES = 5;
+
 @Injectable()
 export class GetFamilyLibrary {
   constructor(private readonly library: LibraryRepository) {}
@@ -18,6 +20,17 @@ export class GetFamilyLibrary {
 
   findGames(familyId: string, query: GameQuery): Promise<GamePage> {
     return this.library.findGames(familyId, query);
+  }
+
+  /** Random games that the family recommends to a member who never played them. */
+  discoverGames(familyId: string, steamAccountId: string, seed: number): Promise<GamePage> {
+    return this.library.findGames(familyId, {
+      recommended: true,
+      unplayedBy: steamAccountId,
+      sort: { seed },
+      offset: 0,
+      limit: DISCOVERED_GAMES,
+    });
   }
 
   /** Leaves out those that are not in the library. */

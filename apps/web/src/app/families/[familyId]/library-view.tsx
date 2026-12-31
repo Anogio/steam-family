@@ -6,14 +6,18 @@ import { useRef, useState } from 'react';
 import ui from '@/components/ui.module.css';
 import {
   canFilterUnplayed,
+  discoverPath,
   gamesPath,
   isOwnershipUnknown,
+  libraryParameters,
   listMemberNames,
   toGameQuery,
 } from '@/lib/library';
 import { type FirstPage, useGames } from '@/lib/use-games';
 import { useLibraryUrl } from '@/lib/use-library-url';
 import { useSearchText } from '@/lib/use-search-text';
+import { DiscoverBar } from './discover-bar';
+import { DiscoveredGames } from './discovered-games';
 import { EmptyLibrary } from './empty-library';
 import { GameGroup } from './game-group';
 import { GameResults } from './game-results';
@@ -40,10 +44,15 @@ export function LibraryView({
   first,
   initialTags,
 }: LibraryViewProps) {
-  const { state, update } = useLibraryUrl();
-  const [searchText, setSearchText] = useSearchText(state.search, (search) =>
-    update({ search }, 'replace'),
-  );
+  const { state, update: updateUrl } = useLibraryUrl();
+  /** Only lasts while the address stays the same, so that the back button leaves it too. */
+  const [discovery, setDiscovery] = useState<{ seed: number; address: string } | null>(null);
+  const isDiscovering = discovery?.address === libraryParameters(state).toString();
+  const [searchText, setSearchText] = useSearchText(state.search, (search) => {
+    // Starting to discover clears the search, which arrives here a moment later.
+    if (search !== '') setDiscovery(null);
+    updateUrl({ search }, 'replace');
+  });
   /** Increases when tags or comments change, so that lists follow. */
   const [revision, setRevision] = useState(0);
   const { tags, cardContext, dialogs } = useGameCards({
@@ -69,6 +78,21 @@ export function LibraryView({
     }
   }
 
+  function update(...change: Parameters<typeof updateUrl>) {
+    setDiscovery(null);
+    updateUrl(...change);
+  }
+
+  function discover() {
+    const plain = { search: '', tagIds: [], unplayedByMe: false };
+    setDiscovery({
+      seed: Math.floor(Math.random() * 2 ** 31),
+      address: libraryParameters({ ...state, ...plain }).toString(),
+    });
+    setSearchText('');
+    if (isFiltered) updateUrl(plain);
+  }
+
   function search(text: string) {
     setSearchText(text);
     scrollToResults();
@@ -81,7 +105,7 @@ export function LibraryView({
 
   function clearSearch() {
     setSearchText('');
-    update({ search: '' }, 'replace');
+    updateUrl({ search: '' }, 'replace');
   }
 
   function toggleTag(tagId: string) {
@@ -96,6 +120,10 @@ export function LibraryView({
     update({ search: '', tagIds: [], unplayedByMe: false });
   }
 
+  const shownSort = isDiscovering ? null : query.sort;
+  const phoneSort = (
+    <SortSelect className={styles.displaySort} value={shownSort} onChange={sortBy} />
+  );
   const groups = [
     ...tags.map((tag) => ({
       key: tag.id,
@@ -111,7 +139,7 @@ export function LibraryView({
         {gameCount > 0 && (
           <>
             <SearchField value={searchText} onChange={search} onClear={clearSearch} />
-            <SortSelect className={styles.barSort} value={query.sort} onChange={sortBy} />
+            <SortSelect className={styles.barSort} value={shownSort} onChange={sortBy} />
           </>
         )}
       </LibraryBar>
@@ -130,6 +158,12 @@ export function LibraryView({
           <EmptyLibrary familyId={familyId} hasUnknownMembers={unknownMembers.length > 0} />
         ) : (
           <>
+            <DiscoverBar
+              isDiscovering={isDiscovering}
+              canDiscover={canFilterUnplayed(members, currentSteamAccountId)}
+              onDiscover={discover}
+              onLeave={() => setDiscovery(null)}
+            />
             <LibraryFilters
               tags={tags}
               selectedTagIds={query.tagIds}
@@ -138,34 +172,45 @@ export function LibraryView({
               canFilterUnplayed={canFilterUnplayed(members, currentSteamAccountId)}
               onOnlyUnplayedChange={(unplayedByMe) => update({ unplayedByMe })}
             />
-            <LibraryDisplay
-              matchCount={matchCount}
-              gameCount={gameCount}
-              isFiltered={isFiltered}
-              onClearFilters={clearFilters}
-              canGroup={tags.length > 0}
-              grouped={grouped}
-              onGroupedChange={(groupedByTag) => update({ groupedByTag })}
-              sortSelect={
-                <SortSelect className={styles.displaySort} value={query.sort} onChange={sortBy} />
-              }
-            />
-
-            {grouped ? (
-              groups.map((group) => (
-                <GameGroup
-                  key={group.key}
-                  title={group.title}
-                  path={gamesPath(familyId, group.query)}
+            {discovery && isDiscovering ? (
+              <>
+                {phoneSort}
+                <DiscoveredGames
+                  path={discoverPath(familyId, discovery.seed)}
                   revision={revision}
                   cardContext={cardContext}
                 />
-              ))
+              </>
             ) : (
-              <GameResults results={results} cardContext={cardContext} />
-            )}
-            {matchCount === 0 && !results.isOutdated && (
-              <p>No games match. Try another name or fewer filters.</p>
+              <>
+                <LibraryDisplay
+                  matchCount={matchCount}
+                  gameCount={gameCount}
+                  isFiltered={isFiltered}
+                  onClearFilters={clearFilters}
+                  canGroup={tags.length > 0}
+                  grouped={grouped}
+                  onGroupedChange={(groupedByTag) => update({ groupedByTag })}
+                  sortSelect={phoneSort}
+                />
+
+                {grouped ? (
+                  groups.map((group) => (
+                    <GameGroup
+                      key={group.key}
+                      title={group.title}
+                      path={gamesPath(familyId, group.query)}
+                      revision={revision}
+                      cardContext={cardContext}
+                    />
+                  ))
+                ) : (
+                  <GameResults results={results} cardContext={cardContext} />
+                )}
+                {matchCount === 0 && !results.isOutdated && (
+                  <p>No games match. Try another name or fewer filters.</p>
+                )}
+              </>
             )}
           </>
         )}
