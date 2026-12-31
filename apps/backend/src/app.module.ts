@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AdvisorModule } from './advisor/advisor.module.ts';
 import { AuthModule } from './auth/auth.module.ts';
 import { CommentsModule } from './comments/comments.module.ts';
 import { DatabaseModule } from './database/database.module.ts';
@@ -23,6 +24,7 @@ import { WishlistModule } from './wishlist/wishlist.module.ts';
     SteamDirectoryModule,
     TagsModule,
     WishlistModule,
+    AdvisorModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],

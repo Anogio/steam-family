@@ -34,6 +34,7 @@ export default defineRailway(() => {
       PORT: '3001',
       DATABASE_URL: db.env.DATABASE_URL,
       STEAM_API_KEY: preserve(),
+      OPENAI_API_KEY: preserve(),
       SESSION_SECRET: { generator: '${{secret(64)}}', isSealed: true },
       FRONTEND_URL: `https://${webDomain}`,
       STEAM_OPENID_REALM: `https://${apiDomain}`,

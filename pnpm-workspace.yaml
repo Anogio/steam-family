@@ -16,3 +16,7 @@ allowBuilds:
 overrides:
   steam-user>adm-zip: 0.6.1
   steam-appticket>protobufjs: 7.6.6
+
+permissions:
+  ai:
+    skills: false

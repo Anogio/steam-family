@@ -277,6 +277,57 @@ test('getWishlist tells a private wishlist from an empty one', async () => {
   expect(await gateway.getWishlist(ID)).toEqual({ kind: 'unavailable' });
 });
 
+test('getStoreDescriptions names tags and categories, and leaves out unknown ones', async () => {
+  const item = {
+    appid: 10,
+    name: 'A',
+    basic_info: { short_description: 'Fun.', developers: [{ name: 'Dev' }] },
+    tags: [
+      { tagid: 1, weight: 5 },
+      { tagid: 2, weight: 9 },
+      { tagid: 3, weight: 1 },
+    ],
+    categories: {
+      supported_player_categoryids: [2, 38, 999],
+      feature_categoryids: [22, 62],
+      controller_categoryids: [28],
+    },
+    platforms: { steam_deck_compat_category: 3 },
+  };
+  const tags = [
+    { tagid: 1, name: 'RPG' },
+    { tagid: 2, name: 'Cozy' },
+  ];
+  const { gateway } = gatewayAnswering(
+    json({ response: { store_items: [item, { appid: 20 }, { appid: 0, success: 15 }] } }),
+    json({ response: { tags } }),
+  );
+  expect(await gateway.getStoreDescriptions([10, 20, 30])).toEqual([
+    {
+      appid: 10,
+      name: 'A',
+      summary: 'Fun.',
+      developers: ['Dev'],
+      steamTags: ['Cozy', 'RPG'],
+      playModes: ['Single-player', 'Online Co-op'],
+      controllerSupport: 'full',
+      steamDeck: 'verified',
+      canBeBorrowed: true,
+    },
+    {
+      appid: 20,
+      name: 'App 20',
+      summary: null,
+      developers: [],
+      steamTags: [],
+      playModes: [],
+      controllerSupport: null,
+      steamDeck: null,
+      canBeBorrowed: false,
+    },
+  ]);
+});
+
 describe('getStoreOffers', () => {
   const offerOf = async (item: object) => {
     const { gateway } = gatewayAnswering(

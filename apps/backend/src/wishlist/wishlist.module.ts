@@ -11,5 +11,6 @@ import { WishlistRepository } from './wishlist.repository.ts';
   imports: [FamilyAccessModule, LibraryModule, SteamModule],
   controllers: [WishlistController],
   providers: [GetFamilyWishlist, SteamWishes, WishlistRepository],
+  exports: [GetFamilyWishlist],
 })
 export class WishlistModule {}

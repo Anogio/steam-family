@@ -9,5 +9,6 @@ import { TagsService } from './tags.service.ts';
   imports: [FamilyAccessModule, GamesModule],
   controllers: [TagsController],
   providers: [TagsRepository, TagsService],
+  exports: [TagsRepository],
 })
 export class TagsModule {}

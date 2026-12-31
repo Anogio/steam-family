@@ -9,6 +9,7 @@ import {
   SteamApiError,
   type SteamGame,
   SteamGateway,
+  type StoreDescription,
   type StoreDetails,
   type StoreOffer,
   type WishlistResult,
@@ -55,6 +56,8 @@ export class FakeSteam extends SteamGateway {
   reviews: Map<number, GameReviews> | null = new Map();
   /** Store details by AppID, or `null` while the store fails. */
   storeDetails: Map<number, StoreDetails> | null = new Map();
+  /** Store descriptions by AppID, or `null` while the store fails. */
+  descriptions: Map<number, StoreDescription> | null = new Map();
   private readonly wishlists = new Map<string, WishlistResult>();
   /** Offers by AppID, or `null` while the store fails. */
   offers: Map<number, StoreOffer> | null = new Map();
@@ -75,6 +78,8 @@ export class FakeSteam extends SteamGateway {
   readonly requestedLibraries: string[] = [];
   /** Runs while a library request is in flight. */
   onLibraryRequest: () => Promise<void> = async () => {};
+  /** Runs while a request for reviews is in flight. */
+  onReviewsRequest: () => Promise<void> = async () => {};
 
   reset(): void {
     this.libraries.clear();
@@ -85,6 +90,7 @@ export class FakeSteam extends SteamGateway {
     this.profilesFail = false;
     this.reviews = new Map();
     this.storeDetails = new Map();
+    this.descriptions = new Map();
     this.wishlists.clear();
     this.offers = new Map();
     this.requestedOffers.length = 0;
@@ -92,6 +98,7 @@ export class FakeSteam extends SteamGateway {
     this.requestedSizes.length = 0;
     this.requestedLibraries.length = 0;
     this.onLibraryRequest = async () => {};
+    this.onReviewsRequest = async () => {};
   }
 
   owns(steamId64: string, ...games: SteamGame[]): void {
@@ -164,7 +171,13 @@ export class FakeSteam extends SteamGateway {
     return appids.flatMap((appid) => this.offers?.get(appid) ?? []);
   }
 
+  async getStoreDescriptions(appids: number[]): Promise<StoreDescription[]> {
+    if (!this.descriptions) throw new SteamApiError('Steam could not be reached');
+    return appids.flatMap((appid) => this.descriptions?.get(appid) ?? []);
+  }
+
   async getReviews(appids: number[]): Promise<GameReviews[]> {
+    await this.onReviewsRequest();
     if (!this.reviews) throw new SteamApiError('Steam could not be reached');
     return appids.flatMap((appid) => this.reviews?.get(appid) ?? []);
   }

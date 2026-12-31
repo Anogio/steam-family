@@ -13,6 +13,8 @@ const httpSchema = z
     STEAM_OPENID_RETURN_URL: z.url(),
     STEAM_OPENID_REALM: z.url(),
     SESSION_SECRET: z.string().min(32),
+    /** Without it, everything works but the advisor. */
+    OPENAI_API_KEY: z.string().optional(),
   })
   .refine((env) => isSameOrSubdomain(env.STEAM_OPENID_RETURN_URL, env.FRONTEND_URL), {
     // Browsers would otherwise drop the session cookie, and every login would silently fail.
@@ -46,6 +48,7 @@ export class HttpConfig {
     readonly openIdReturnUrl: string,
     readonly openIdRealm: string,
     readonly sessionSecret: string,
+    readonly openAiApiKey: string | undefined,
   ) {}
 
   static fromEnv(env: NodeJS.ProcessEnv): HttpConfig {
@@ -56,6 +59,7 @@ export class HttpConfig {
       parsed.STEAM_OPENID_RETURN_URL,
       parsed.STEAM_OPENID_REALM,
       parsed.SESSION_SECRET,
+      parsed.OPENAI_API_KEY || undefined,
     );
   }
 }

@@ -8,6 +8,7 @@ import {
   SteamApiError,
   type SteamGame,
   SteamGateway,
+  type StoreDescription,
   type StoreDetails,
   type StoreOffer,
   type WishlistResult,
@@ -109,6 +110,21 @@ const storeItemsSchema = z.object({
               .optional(),
           })
           .optional(),
+        basic_info: z
+          .object({
+            short_description: z.string().optional(),
+            developers: z.array(z.object({ name: z.string() })).default([]),
+          })
+          .optional(),
+        tags: z.array(z.object({ tagid: z.number(), weight: z.number() })).default([]),
+        categories: z
+          .object({
+            supported_player_categoryids: z.array(z.number()).default([]),
+            feature_categoryids: z.array(z.number()).default([]),
+            controller_categoryids: z.array(z.number()).default([]),
+          })
+          .optional(),
+        platforms: z.object({ steam_deck_compat_category: z.number().optional() }).optional(),
         best_purchase_option: purchaseOptionSchema.optional(),
         purchase_options: z.array(purchaseOptionSchema).default([]),
       }),
@@ -116,6 +132,36 @@ const storeItemsSchema = z.object({
   }),
 });
 type StoreItem = z.infer<typeof storeItemsSchema>['response']['store_items'][number];
+
+const tagListSchema = z.object({
+  response: z.object({ tags: z.array(z.object({ tagid: z.number(), name: z.string() })) }),
+});
+const TAGS_PER_GAME = 10;
+
+/** Steam's categories, by identifier. */
+const PLAY_MODES = new Map([
+  [2, 'Single-player'],
+  [1, 'Multi-player'],
+  [20, 'MMO'],
+  [49, 'PvP'],
+  [36, 'Online PvP'],
+  [47, 'LAN PvP'],
+  [37, 'Shared/Split Screen PvP'],
+  [9, 'Co-op'],
+  [38, 'Online Co-op'],
+  [48, 'LAN Co-op'],
+  [39, 'Shared/Split Screen Co-op'],
+  [24, 'Shared/Split Screen'],
+  [27, 'Cross-Platform Multiplayer'],
+]);
+const FULL_CONTROLLER_SUPPORT = 28;
+const PARTIAL_CONTROLLER_SUPPORT = 18;
+const FAMILY_SHARING = 62;
+const STEAM_DECK_SUPPORT = new Map([
+  [1, 'unsupported'],
+  [2, 'playable'],
+  [3, 'verified'],
+] as const);
 
 const DETAILS_REQUEST = {
   include_assets: true,
@@ -284,6 +330,25 @@ export class SteamWebApiGateway extends SteamGateway {
     return items.map(toStoreOffer);
   }
 
+  async getStoreDescriptions(appids: number[]): Promise<StoreDescription[]> {
+    const [items, tagList] = await Promise.all([
+      this.requestStoreItems(
+        appids,
+        { include_basic_info: true, include_platforms: true, include_tag_count: TAGS_PER_GAME },
+        INTERACTIVE_POLICY,
+      ),
+      // Games only come with the identifiers of their tags.
+      this.request(
+        '/IStoreService/GetTagList/v1/',
+        { language: 'english' },
+        tagListSchema,
+        INTERACTIVE_POLICY,
+      ),
+    ]);
+    const tagNames = new Map(tagList.response.tags.map((tag) => [tag.tagid, tag.name]));
+    return items.map((item) => toStoreDescription(item, tagNames));
+  }
+
   async getReviews(appids: number[]): Promise<GameReviews[]> {
     const items = await this.requestStoreItems(
       appids,
@@ -296,7 +361,7 @@ export class SteamWebApiGateway extends SteamGateway {
   /** The store's API is public but undocumented. */
   private async requestStoreItems(
     appids: number[],
-    dataRequest: Record<string, boolean>,
+    dataRequest: Record<string, boolean | number>,
     policy: RequestPolicy,
     country = 'US',
   ): Promise<StoreItem[]> {
@@ -421,6 +486,30 @@ function toPrice(item: StoreItem): Price | null {
         ? { percent, original, endsAt: endsAt ? new Date(endsAt * 1_000).toISOString() : null }
         : null,
     isBundle: !packageOption,
+  };
+}
+
+function toStoreDescription(item: StoreItem, tagNames: Map<number, string>): StoreDescription {
+  const { basic_info, categories, platforms, tags } = item;
+  const controllers = categories?.controller_categoryids ?? [];
+  return {
+    appid: item.appid,
+    name: item.name ?? `App ${item.appid}`,
+    summary: basic_info?.short_description || null,
+    developers: (basic_info?.developers ?? []).map((developer) => developer.name),
+    steamTags: tags
+      .toSorted((a, b) => b.weight - a.weight)
+      .flatMap(({ tagid }) => tagNames.get(tagid) ?? []),
+    playModes: (categories?.supported_player_categoryids ?? []).flatMap(
+      (id) => PLAY_MODES.get(id) ?? [],
+    ),
+    controllerSupport: controllers.includes(FULL_CONTROLLER_SUPPORT)
+      ? 'full'
+      : controllers.includes(PARTIAL_CONTROLLER_SUPPORT)
+        ? 'partial'
+        : null,
+    steamDeck: STEAM_DECK_SUPPORT.get(platforms?.steam_deck_compat_category as 1 | 2 | 3) ?? null,
+    canBeBorrowed: categories?.feature_categoryids.includes(FAMILY_SHARING) ?? false,
   };
 }
 

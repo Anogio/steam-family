@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import type { Wishlist, WishlistGame } from '@steam-family/api-types';
+import type { Game, Wishlist, WishlistGame } from '@steam-family/api-types';
 import { GetFamilyLibrary } from '../library/application/get-family-library.ts';
 import { SteamWishes } from './steam-wishes.ts';
 import { WishlistRepository } from './wishlist.repository.ts';
+
+export interface MemberWishlist {
+  isPrivate: boolean;
+  games: WishlistGame[];
+  /** Games that they wish for and that are in the library. */
+  libraryGames: Game[];
+}
 
 @Injectable()
 export class GetFamilyWishlist {
@@ -40,6 +47,20 @@ export class GetFamilyWishlist {
       return [{ ...offer, ...game, iconUrl: null, wishedBy: wishedBy.get(offer.appid) ?? [] }];
     });
     return { games: games.toSorted(compareGames), privateMemberIds };
+  }
+
+  /** What one member wishes for, including what someone in the family already has. */
+  async forMember(familyId: string, steamAccountId: string): Promise<MemberWishlist> {
+    const { games, privateMemberIds } = await this.execute(familyId);
+    const members = await this.library.listMembers(familyId);
+    const member = members.find((candidate) => candidate.steamAccountId === steamAccountId);
+    const wishes = member && (await this.wishes.getWishlist(member.steamId64));
+    return {
+      isPrivate: privateMemberIds.includes(steamAccountId),
+      games: games.filter((game) => game.wishedBy.includes(steamAccountId)),
+      libraryGames:
+        wishes?.kind === 'available' ? await this.library.listGames(familyId, wishes.appids) : [],
+    };
   }
 }
 

@@ -35,6 +35,22 @@ export interface StoreOffer extends StoreDetails {
   reviews: GameReviews | null;
 }
 
+/** What the store says about how a game plays. */
+export interface StoreDescription {
+  appid: number;
+  name: string;
+  summary: string | null;
+  developers: string[];
+  /** Genres, themes and moods, as players voted, the most fitting first. */
+  steamTags: string[];
+  /** Such as "Single-player" or "Online Co-op". */
+  playModes: string[];
+  controllerSupport: 'full' | 'partial' | null;
+  steamDeck: 'verified' | 'playable' | 'unsupported' | null;
+  /** Whether members of the same Steam Families group can borrow it. */
+  canBeBorrowed: boolean;
+}
+
 /** `unavailable` means the account hides its wishlist. */
 export type WishlistResult = { kind: 'available'; appids: number[] } | { kind: 'unavailable' };
 
@@ -68,6 +84,8 @@ export abstract class SteamGateway {
   abstract getStoreDetails(appids: number[], patience: Patience): Promise<StoreDetails[]>;
   /** At most 100 games at once. Those that left the store are absent from the result. */
   abstract getStoreOffers(appids: number[]): Promise<StoreOffer[]>;
+  /** At most 100 games at once. Those that left the store are absent from the result. */
+  abstract getStoreDescriptions(appids: number[]): Promise<StoreDescription[]>;
   /** At most 100 games at once. Games without reviews are absent from the result. */
   abstract getReviews(appids: number[]): Promise<GameReviews[]>;
 }

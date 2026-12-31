@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type pg from 'pg';
 import { inject } from 'vitest';
+import { ADVISOR_MODEL } from '../../src/advisor/advisor-model.ts';
 import { AppModule } from '../../src/app.module.ts';
 import { AuthService } from '../../src/auth/auth.service.ts';
 import { configureApp } from '../../src/configure-app.ts';
@@ -15,6 +16,7 @@ import { SteamContentGateway } from '../../src/steam/application/steam-content-g
 import { SteamGateway } from '../../src/steam/application/steam-gateway.ts';
 import { SteamWishes } from '../../src/wishlist/steam-wishes.ts';
 import { asAdmin, databaseUrl } from './databases.ts';
+import { FakeAdvisorModel } from './fake-advisor-model.ts';
 import { FakeSteam } from './fake-steam.ts';
 
 export const ORIGIN = 'http://localhost:3000';
@@ -43,15 +45,42 @@ export class ApiClient {
   patch = (path: string, body: unknown) => this.send('PATCH', path, body);
   delete = (path: string) => this.send('DELETE', path);
 
+  /** Asks the advisor, and reads its answer to the end. Earlier questions and answers alternate. */
+  async ask(
+    familyPath: string,
+    question: string,
+    earlier: string[] = [],
+  ): Promise<{ status: number; stream: string }> {
+    const messages = [...earlier, question].map((text, index) => ({
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      text,
+    }));
+    const response = await this.request('POST', `${familyPath}/advisor`, { messages });
+    return { status: response.status, stream: await response.text() };
+  }
+
   async send(
     method: string,
     path: string,
     body?: unknown,
     headers: Record<string, string> = { origin: ORIGIN },
   ): Promise<ApiResponse> {
-    const response = await fetch(this.baseUrl + path, {
+    const response = await this.request(method, path, body, headers);
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  }
+
+  request(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = { origin: ORIGIN },
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    return fetch(this.baseUrl + path, {
       method,
       redirect: 'manual',
+      signal,
       headers: {
         ...headers,
         ...(this.cookie ? { cookie: this.cookie } : {}),
@@ -59,8 +88,6 @@ export class ApiClient {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) : null };
   }
 }
 
@@ -68,6 +95,7 @@ export class TestApp {
   private constructor(
     readonly nest: NestExpressApplication,
     readonly steam: FakeSteam,
+    readonly advisorModel: FakeAdvisorModel,
     readonly url: string,
     readonly pool: pg.Pool,
     private readonly databaseName: string,
@@ -86,18 +114,22 @@ export class TestApp {
       STEAM_OPENID_RETURN_URL: `${API_ORIGIN}/auth/steam/callback`,
     });
     const steam = new FakeSteam();
+    const advisorModel = new FakeAdvisorModel();
     const module = await Test.createTestingModule({ imports: [AppModule, CollectionModule] })
       .overrideProvider(SteamGateway)
       .useValue(steam)
       .overrideProvider(SteamContentGateway)
       .useValue(steam.content)
+      .overrideProvider(ADVISOR_MODEL)
+      .useValue(advisorModel.model)
       .compile();
     const nest = module.createNestApplication<NestExpressApplication>({ logger: false });
     configureApp(nest);
     await nest.listen(0, '127.0.0.1');
     const { port } = nest.getHttpServer().address() as AddressInfo;
     const pool = nest.get<pg.Pool>(DATABASE_POOL);
-    return new TestApp(nest, steam, `http://127.0.0.1:${port}`, pool, databaseName);
+    const url = `http://127.0.0.1:${port}`;
+    return new TestApp(nest, steam, advisorModel, url, pool, databaseName);
   }
 
   async stop(): Promise<void> {
@@ -139,6 +171,7 @@ export class TestApp {
 
   async reset(): Promise<void> {
     this.steam.reset();
+    this.advisorModel.reset();
     this.nest.get(SteamWishes, { strict: false }).clear();
     await this.query(
       'TRUNCATE steam_accounts, games, families, family_tags, users, sessions CASCADE',
